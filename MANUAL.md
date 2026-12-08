@@ -4,7 +4,7 @@
 
 - **Instituição:** Universidade de São Paulo (USP) · ICMC · Departamento de Sistemas de Computação
 - **Disciplina:** SSC0140 · Sistemas Operacionais I
-- **Professora:** [professora]
+- **Professora:** Kalinka Regina Lucas Jaquie Castelo Branco
 - **Integrantes:**
     - [nome completo] · [nº USP]
     - [nome completo] · [nº USP]
@@ -21,7 +21,7 @@
 4. [Threads do jogo](#4-threads-do-jogo)
 5. [Semáforos e sincronização](#5-semáforos-e-sincronização)
 6. [Modo demonstração](#6-modo-demonstração)
-7. [Melhorias planejadas (Pacotes A e B)](#7-melhorias-planejadas-pacotes-a-e-b)
+7. [Melhorias](#7-melhorias)
 
 ---
 
@@ -167,11 +167,12 @@ Todos os parâmetros ficam centralizados em `src/config.hpp` (e o estado inicial
 **Ritmo das chegadas:**
 
 - O intervalo base entre chegadas começa em `4,5 s` no dia 1 e diminui `0,5 s` a cada novo dia, até o mínimo de `1,2 s` (`max(1.2, 4.5 - 0.5 * (dia - 1))` em `Dia::porta()`).
-- Dentro de um mesmo dia, o ritmo acelera progressivamente até 40% mais rápido perto do fechamento.
+- Dentro de um mesmo dia, o intervalo entre chegadas encolhe aos poucos, até 40% menor perto do fechamento.
 
 **Fim do dia, loja e derrota:**
 
 - Quando o relógio chega a `0:00`, a porta fecha e não entram novos clientes. Quem já está lá dentro continua sendo atendido.
+- **Prazo de fechamento:** com a porta fechada, se passam 20 s sem nenhum corte pronto (`cfg::PRAZO_FECHAMENTO`), a principal encerra o dia. Quem ainda estava lá dentro vai embora sem pagar e sem contar no placar. Cada corte pronto reinicia a contagem.
 - **Derrota:** se a reputação chegar a **0** em qualquer momento, a barbearia fecha na hora (`BARBEARIA FECHADA`) e a partida termina.
 - **Loja entre dias:** ao concluir o dia com reputação positiva, aparece o placar (`FIM DO DIA N`) e a loja. Nela você pode gastar o caixa comprando cadeiras de espera (`[1]`, R$ 100, até 6) ou contratando barbeiros (`[2]`, R$ 150, até 3). Você também pode contratar durante o expediente com `C`, desde que a porta ainda esteja aberta e haja caixa suficiente.
 
@@ -201,7 +202,7 @@ Cada região da tela tem um papel claro:
 | `Q` | Menu | Fecha o jogo. |
 | `A`, `S`, `D` | Durante o dia | Avança o corte do cliente na sua cadeira, na ordem exibida. |
 | `C` | Durante o dia | Contrata um barbeiro por R$ 150 (com porta aberta), criando uma thread na hora. |
-| `Q` | Durante o dia | Encerra o dia imediatamente (ver também Pacote A na Seção 7). |
+| `Q` | Durante o dia | Encerra o dia e vai ao placar e à loja, mantendo caixa, cadeiras e barbeiros. Quem estava esperando vai embora sem punição. |
 | `1` | Fim do dia (loja) | Compra uma cadeira de espera nova (R$ 100, até 6). |
 | `2` | Fim do dia (loja) | Contrata um barbeiro (R$ 150, até 3). |
 | `Enter` | Fim do dia (loja) | Começa o próximo dia. |
@@ -215,7 +216,7 @@ Ligando o modo demonstração (`./barbearia --demo`, `make demo` ou tecla `D` no
 
 ## 4. Threads do jogo
 
-O jogo usa **7 tipos de thread** (`std::thread` com `join()` explícito, pois a biblioteca padrão `libc++` do macOS ainda trata `std::jthread` como experimental). No menu e na loja existe apenas a thread principal; as outras 6 categorias nascem no início de cada dia e terminam antes do placar.
+O jogo usa **7 tipos de thread** (`std::thread` com `join()` explícito, pois a biblioteca padrão `libc++` do macOS ainda trata `std::jthread` como experimental). No menu e na loja existe apenas a thread principal; as demais nascem durante o dia (porta, entrada, desenho e os barbeiros no início; clientes e contratados ao longo do dia) e terminam antes do placar.
 
 ### 4.1. Visão geral
 
@@ -234,7 +235,7 @@ O jogo usa **7 tipos de thread** (`std::thread` com `join()` explícito, pois a 
 #### 1. Principal
 - **Quantas:** 1.
 - **Onde nasce:** iniciada pelo sistema operacional em `main()` (`src/main.cpp`). Conduz o dia em `Dia::executar()` (`src/dia.cpp`).
-- **O que faz:** desenha o menu, o manual, a loja e a tela de derrota quando nenhuma outra thread existe. Dentro de `Dia::executar()`, cria as threads do dia, atualiza o relógio a cada 50 ms (`cfg::PASSO`), fecha a porta ao zerar o tempo, detecta falência (`reputacao <= 0`) ou fim do expediente (`!portaAberta && clientesAtivos == 0`) e conduz o encerramento ordenado.
+- **O que faz:** desenha o menu, o manual, a loja e a tela de derrota quando nenhuma outra thread existe. Dentro de `Dia::executar()`, cria as threads do dia, atualiza o relógio a cada 50 ms (`cfg::PASSO`), fecha a porta ao zerar o tempo, detecta falência (`reputacao <= 0`), fim do expediente (`!portaAberta && clientesAtivos == 0`) ou o prazo de fechamento (20 s sem corte com a porta fechada) e conduz o encerramento ordenado.
 - **Onde termina (`join`):** encerra quando `main()` retorna. Antes disso, em `Dia::executar()`, liga `cancelar_` e `pararEntrada_`, faz `tEntrada.join()`, executa `clientes_.up()` uma vez por barbeiro para acordar quem dorme, faz `tPorta.join()`, faz `join` em `threadsBarbeiros_`, liga `pararDesenho_` e faz `tDesenho.join()`. `Dia::~Dia()` mantém `join` extra como rede de segurança.
 - **Por que precisa ser uma thread:** precisa coordenar o relógio, a abertura e o fechamento da porta e o encerramento sem ficar bloqueada nas esperas de barbeiros, clientes ou teclado. Também garante que todas as threads acabem antes de voltar a usar o ncurses na loja e no menu.
 
@@ -269,7 +270,7 @@ O jogo usa **7 tipos de thread** (`std::thread` com `join()` explícito, pois a 
 #### 6. Entrada
 - **Quantas:** 1 por dia.
 - **Onde nasce:** `Dia::executar()` (`src/dia.cpp`, `std::thread tEntrada(&Dia::entrada, this)`).
-- **O que faz:** em `Dia::entrada()`, lê teclas diretamente de `STDIN_FILENO` usando `poll()` (timeout de 50 ms) e `read()`, sem tocar no ncurses. Enfileira `A`, `S` e `D` em `filaTeclas_` (sob `mutex_`) e chama `teclas_.up()`. Com `C`, chama `Dia::contratar()`. Com `Q`, liga `abortou_` e `cancelar_`.
+- **O que faz:** em `Dia::entrada()`, lê teclas diretamente de `STDIN_FILENO` usando `poll()` (timeout de 50 ms) e `read()`, sem tocar no ncurses. Enfileira `A`, `S` e `D` em `filaTeclas_` e chama `teclas_.up()` na mesma região crítica (sob `mutex_`). Com `C`, chama `Dia::contratar()`. Com `Q`, liga `cancelar_`, o que encerra só o dia.
 - **Onde termina (`join`):** é a primeira thread a receber `join` em `Dia::executar()` (`tEntrada.join()`), logo após `pararEntrada_ = true`. Essa ordem garante que nenhuma contratação nova altere `threadsBarbeiros_` durante o encerramento.
 - **Por que precisa ser uma thread:** o teclado precisa responder a qualquer instante (mesmo para cancelar com `Q` ou contratar com `C`), sem bloquear o desenho nem depender do ritmo dos cortes. Ler direto do terminal também evita usar `getch()` do ncurses fora da thread de desenho.
 
@@ -408,28 +409,11 @@ O defeito exibido é uma condição de corrida de **lógica**, conhecida como **
 
 ---
 
-## 7. Melhorias planejadas (Pacotes A e B)
+## 7. Melhorias
 
-As duas subseções abaixo documentam melhorias planejadas a partir da revisão do código atual. Elas estão separadas por pacote para facilitar a edição final do manual conforme o que entrar na versão entregue.
+Esta seção resume as melhorias feitas depois da primeira versão do jogo.
 
-> Pacote A
-
-O **Pacote A (conserto mínimo)** corrige casos de encerramento e usabilidade sem alterar a arquitetura dos 6 semáforos:
-
-#### 1. Fechamento com prazo de 20 s (`src/dia.cpp`, `Dia::executar()`)
-No código atual, após a porta fechar, o dia espera até `clientesAtivos == 0`. Se o jogador parar de cortar, quem está na fila fica em `down(barbeiros)`, o cliente na sua cadeira fica em `down(corte_feito[0])` e você fica em `down(teclas)`, sem prazo. Com o Pacote A, 20 segundos depois de a porta fechar, a thread principal liga `cancelar_`, encerra o dia e contabiliza os clientes restantes como desistências.
-
-#### 2. Tecla `Q` encerra apenas o dia (`src/dia.cpp`, `Dia::entrada()`; `src/main.cpp`, `jogar()`)
-Em vez de descartar a partida inteira e zerar caixa, cadeiras e contratados, apertar `Q` durante o dia leva ao placar de fim do dia e à loja. Para voltar ao menu principal, basta apertar `Q` novamente na tela de fim do dia.
-
-#### 3. Guardas no cancelamento (`src/dia.cpp` e `src/semaforo.hpp`)
-- `Dia::porta()` e `Dia::contratar()` verificam `cancelar_` dentro do `mutex_` antes de criar novas threads.
-- `Semaforo::down(cancelar)` verifica `cancelar.load()` antes de tentar esperar.
-- `teclas_.up()` passa para dentro da região crítica de `Dia::entrada()`, evitando corrida lógica com a limpeza da fila.
-- Barbeiro e cliente checam cancelamento ao sair do corte, evitando registrar pagamento ou `"cabelo cortado"` quando o corte foi interrompido.
-
-#### 4. Ajustes de texto (`src/tela.cpp` e `README.md`)
-Atualiza a frase do manual interno sobre `mutex` (que hoje protege todo o estado compartilhado, não apenas o contador de cadeiras) e alinha a descrição da tecla `Q`.
+O fechamento com prazo, o `Q` que encerra só o dia e as guardas de cancelamento (`porta()` e `contratar()` param com `cancelar_`; `Semaforo::down(cancelar)` testa o cancelamento antes de esperar) já estão descritos no corpo deste manual.
 
 > Pacote B (se entrar)
 
