@@ -37,6 +37,7 @@ Dia::Dia(const Progresso& prog, bool demo, int duracaoSegundos, Tela& tela)
     for (int i = 0; i < cfg::MAX_BARBEIROS; ++i) {
         sentou_[i] = std::make_unique<Semaforo>("sentou[" + std::to_string(i) + "]", 0);
         corteFeito_[i] = std::make_unique<Semaforo>("corte_feito[" + std::to_string(i) + "]", 0);
+        saiu_[i] = std::make_unique<Semaforo>("saiu[" + std::to_string(i) + "]", 0);
     }
     est_.prog = prog;
     est_.demo = demo;
@@ -252,6 +253,7 @@ void Dia::cliente(int id) {
 
     sentou_[b]->up();                             // avisa: estou na cadeira
     if (!corteFeito_[b]->down(cancelar_)) return;  // espera o corte acabar
+    saiu_[b]->up();                                // avisa: já saí da cadeira
 
     SecaoCritica s(mutex_);
     est_.saidas.push_back({id, false, Relogio::now()});
@@ -304,14 +306,17 @@ void Dia::barbeiro(int i) {
         corteFeito_[i]->up();  // libera o cliente (também no encerramento)
         if (!gorjeta) break;
 
-        SecaoCritica s(mutex_);
-        int ganho = cfg::PRECO_CORTE + *gorjeta;
-        est_.prog.caixa += ganho;
-        est_.prog.reputacao =
-            std::min(cfg::REPUTACAO_MAX, est_.prog.reputacao + cfg::GANHO_REPUTACAO);
-        ++est_.atendidos;
-        registrar(eu + ": corte pronto, +R$ " + std::to_string(ganho) +
-                  (*gorjeta > 0 ? " (gorjeta " + std::to_string(*gorjeta) + ")" : ""));
+        {
+            SecaoCritica s(mutex_);
+            int ganho = cfg::PRECO_CORTE + *gorjeta;
+            est_.prog.caixa += ganho;
+            est_.prog.reputacao =
+                std::min(cfg::REPUTACAO_MAX, est_.prog.reputacao + cfg::GANHO_REPUTACAO);
+            ++est_.atendidos;
+            registrar(eu + ": corte pronto, +R$ " + std::to_string(ganho) +
+                      (*gorjeta > 0 ? " (gorjeta " + std::to_string(*gorjeta) + ")" : ""));
+        }
+        if (!saiu_[i]->down(cancelar_)) break;  // espera o cliente sair da cadeira
     }
 }
 
