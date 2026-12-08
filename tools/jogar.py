@@ -8,6 +8,7 @@ import importlib.util
 import locale
 import os
 import pty
+import re
 import select
 import signal
 import struct
@@ -361,6 +362,18 @@ class Driver:
                             f"linha {lineno}: texto {text!r} não apareceu em {timeout:.1f}s"
                         )
                         return 1
+                elif cmd == "expect_re":
+                    pattern, timeout = parse_text_and_number(arg)
+                    rx = re.compile(pattern)
+                    deadline = time.monotonic() + timeout
+                    self.pump(0.0)
+                    while not rx.search(self.screen_text()) and time.monotonic() < deadline:
+                        self.pump(0.05)
+                    if not rx.search(self.screen_text()):
+                        self.dump_failure(
+                            f"linha {lineno}: padrão {pattern!r} não apareceu em {timeout:.1f}s"
+                        )
+                        return 1
                 elif cmd == "expect_any":
                     raw_opts, timeout = parse_text_and_number(arg)
                     options = [o.strip() for o in raw_opts.split("||") if o.strip()]
@@ -387,9 +400,12 @@ class Driver:
 
     def close(self) -> None:
         # Dá chance de o processo encerrar limpo (ex.: após 'key Q' no menu).
-        deadline = time.monotonic() + 1.0
+        # Os roteiros terminam com Q no menu: se o jogo não sair sozinho em 3 s,
+        # é travamento (por exemplo, join que nunca volta) e o teste falha.
+        deadline = time.monotonic() + 3.0
         while self.proc.poll() is None and time.monotonic() < deadline:
             self.pump(0.05)
+        self.saiu_sozinho = self.proc.poll() is not None
 
         # Se ainda está rodando (ex.: após falha de expect), tenta sair via 'q'
         # para evitar que o handler de SIGTERM do ncurses corra com a thread de desenho.
@@ -427,10 +443,26 @@ def main(argv: list[str]) -> int:
         return 2
 
     driver = Driver(argv[1], argv[2], argv[3:])
+    rc = 1
     try:
-        return driver.run_script(sys.stdin)
+        rc = driver.run_script(sys.stdin)
     finally:
+        if rc == 0:
+            driver.pump(0.0)
+            tela = driver.screen_text()
         driver.close()
+    if rc != 0:
+        return rc
+    if not driver.saiu_sozinho:
+        print("[jogar.py] FALHA: o jogo não terminou sozinho após o Q final (travou?)",
+              file=sys.stderr)
+        print(tela, file=sys.stderr)
+        return 1
+    if driver.proc.returncode != 0:
+        print(f"[jogar.py] FALHA: o jogo saiu com código {driver.proc.returncode}",
+              file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
