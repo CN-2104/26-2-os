@@ -174,8 +174,8 @@ void Tela::manual() {
         {"  mutex     = 1  protege todo o estado compartilhado", NENHUMA},
         {"                 (cadeiras, caixa, placar, log e fila de teclas)", NENHUMA},
         {"", NENHUMA},
-        {"Fim do dia: a porta fecha, os últimos são atendidos e a principal faz", NENHUMA},
-        {"join em todas as threads. Depois, gaste o caixa em cadeiras ou barbeiros.", NENHUMA},
+        {"Fim do dia: a porta fecha, os últimos são atendidos (20 s sem corte encerra)", NENHUMA},
+        {"e a principal faz join em todas. Depois, gaste o caixa na loja.", NENHUMA},
         {"", NENHUMA},
         {"[qualquer tecla] voltar", CINZA},
     };
