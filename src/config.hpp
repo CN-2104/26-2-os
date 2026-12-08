@@ -30,4 +30,7 @@ inline constexpr auto PASSO = std::chrono::milliseconds(50);
 // para a condição de corrida aparecer na tela.
 inline constexpr auto ATRASO_DEMO = std::chrono::milliseconds(300);
 
+// Prazo máximo após a porta fechar para encerrar o dia mesmo com clientes ativos.
+inline constexpr auto PRAZO_FECHAMENTO = std::chrono::seconds(20);
+
 }  // namespace cfg

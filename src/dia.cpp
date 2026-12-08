@@ -71,6 +71,7 @@ ResultadoDia Dia::executar() {
     std::thread tEntrada(&Dia::entrada, this);
 
     const auto inicio = Relogio::now();
+    std::optional<Relogio::time_point> fechamento;
     bool faliu = false;
     while (!cancelar_) {
         std::this_thread::sleep_for(cfg::PASSO);
@@ -78,6 +79,7 @@ ResultadoDia Dia::executar() {
         est_.segundosRestantes = std::max(0.0, duracao_ - segundosDesde(inicio));
         if (est_.portaAberta && est_.segundosRestantes <= 0) {
             est_.portaAberta = false;
+            fechamento = Relogio::now();
             registrar("principal: porta fechada, atendendo quem ficou");
         }
         if (est_.prog.reputacao <= 0) {
@@ -86,6 +88,11 @@ ResultadoDia Dia::executar() {
         }
         // Porta fechada e nenhum cliente lá dentro: o dia acabou.
         if (!est_.portaAberta && est_.clientesAtivos == 0) break;
+        if (fechamento && est_.clientesAtivos > 0 &&
+            Relogio::now() - *fechamento > cfg::PRAZO_FECHAMENTO) {
+            registrar("principal: prazo de fechamento, encerrando o dia");
+            break;
+        }
     }
 
     // Encerramento em ordem: ninguém fica preso num down, todos levam join.
