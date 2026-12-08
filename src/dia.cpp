@@ -71,7 +71,8 @@ ResultadoDia Dia::executar() {
     std::thread tEntrada(&Dia::entrada, this);
 
     const auto inicio = Relogio::now();
-    std::optional<Relogio::time_point> fechamento;
+    std::optional<Relogio::time_point> fechamento;  // último progresso após fechar
+    int atendidosNoFechamento = 0;
     bool faliu = false;
     while (!cancelar_) {
         std::this_thread::sleep_for(cfg::PASSO);
@@ -80,7 +81,13 @@ ResultadoDia Dia::executar() {
         if (est_.portaAberta && est_.segundosRestantes <= 0) {
             est_.portaAberta = false;
             fechamento = Relogio::now();
+            atendidosNoFechamento = est_.atendidos;
             registrar("principal: porta fechada, atendendo quem ficou");
+        }
+        // O prazo conta tempo sem atendimento: cada corte pronto reinicia.
+        if (fechamento && est_.atendidos != atendidosNoFechamento) {
+            atendidosNoFechamento = est_.atendidos;
+            fechamento = Relogio::now();
         }
         if (est_.prog.reputacao <= 0) {
             faliu = true;
@@ -90,7 +97,7 @@ ResultadoDia Dia::executar() {
         if (!est_.portaAberta && est_.clientesAtivos == 0) break;
         if (fechamento && est_.clientesAtivos > 0 &&
             Relogio::now() - *fechamento > cfg::PRAZO_FECHAMENTO) {
-            registrar("principal: prazo de fechamento, encerrando o dia");
+            registrar("principal: 20 s sem atendimento, encerrando o dia");
             break;
         }
     }
@@ -122,7 +129,7 @@ ResultadoDia Dia::executar() {
     r.foramEmbora = est_.foramEmbora;
     r.sobreposicoes = est_.sobreposicoes;
     r.segundosDormindo = est_.segundosDormindo;
-    r.faliu = faliu;
+    r.faliu = faliu || est_.prog.reputacao <= 0;
     return r;
 }
 
