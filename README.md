@@ -168,10 +168,10 @@ Cada acesso à memória continua protegido; o erro mostrado é o de lógica
 
 ```
 Makefile
-MANUAL.md        manual do jogo (fonte do docs/MANUAL.pdf)
+MANUAL.md        manual do jogo em Markdown (para ler no GitHub)
 docs/            PDF do manual, telas e diagramas
-tools/
-  manual_pdf.py  gera docs/MANUAL.pdf (instruções no topo do arquivo)
+  manual/        fonte LaTeX do docs/MANUAL.pdf (`make manual`)
+tools/           testes automáticos (ver tools/README.md)
 src/
   config.hpp     números do jogo (preços, tempos, limites)
   semaforo.hpp   Semaforo (down/up) e SecaoCritica (RAII do mutex)
