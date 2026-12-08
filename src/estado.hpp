@@ -85,9 +85,19 @@ struct ValorSemaforo {
     int bloqueados;  // threads esperando no down agora
 };
 
+struct SemaforosBarbeiro {
+    ValorSemaforo sentou;
+    ValorSemaforo corteFeito;
+    ValorSemaforo saiu;
+};
+
 // Tudo o que a thread de desenho precisa para um quadro.
 struct Quadro {
     Estado estado;
     std::vector<ValorSemaforo> semaforos;
+    std::vector<SemaforosBarbeiro> semaforosBarbeiros;
+    ValorSemaforo semaforoTeclas{"teclas", 0, 1, 0};
+    Relogio::time_point agora{};
+    std::chrono::milliseconds paciencia{cfg::PACIENCIA};
     int threadsVivas = 0;
 };

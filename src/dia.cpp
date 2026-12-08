@@ -520,16 +520,27 @@ Quadro Dia::capturar() {
         const auto agora = Relogio::now();
         std::erase_if(est_.saidas, [&](const Saida& x) { return agora - x.quando > 2500ms; });
         q.estado = est_;
+        q.agora = agora;
     }
+    q.paciencia = paciencia_;
     const auto& e = q.estado;
+    const int nBarbeiros = std::min(static_cast<int>(e.barbeiros.size()), cfg::MAX_BARBEIROS);
     q.semaforos = {
         {"clientes", clientes_.valor(), e.prog.cadeiras, clientes_.bloqueados()},
-        {"barbeiros", barbeiros_.valor(), static_cast<int>(e.barbeiros.size()),
-         barbeiros_.bloqueados()},
+        {"barbeiros", barbeiros_.valor(), nBarbeiros, barbeiros_.bloqueados()},
         {"mutex", mutex_.valor(), 1, mutex_.bloqueados()},
     };
+    q.semaforoTeclas = {"teclas", teclas_.valor(), 1, teclas_.bloqueados()};
+    q.semaforosBarbeiros.reserve(nBarbeiros);
+    for (int i = 0; i < nBarbeiros; ++i) {
+        q.semaforosBarbeiros.push_back({
+            {sentou_[i]->nome(), sentou_[i]->valor(), 1, sentou_[i]->bloqueados()},
+            {corteFeito_[i]->nome(), corteFeito_[i]->valor(), 1, corteFeito_[i]->bloqueados()},
+            {saiu_[i]->nome(), saiu_[i]->valor(), 1, saiu_[i]->bloqueados()},
+        });
+    }
     // principal + porta + entrada + desenho + barbeiros + clientes
-    q.threadsVivas = 4 + static_cast<int>(e.barbeiros.size()) + e.clientesAtivos;
+    q.threadsVivas = 4 + nBarbeiros + e.clientesAtivos;
     return q;
 }
 
