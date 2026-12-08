@@ -40,6 +40,7 @@ struct Saida {
     int cliente;
     bool irritado;  // foi embora sem ser atendido
     Relogio::time_point quando;
+    bool desistiu = false;  // cansou de esperar (não é "sem cadeira")
 };
 
 struct InfoCliente {

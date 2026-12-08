@@ -279,7 +279,7 @@ void Dia::cliente(int id) {
                 levantar(cadeira, id);
                 ++est_.desistiram;
                 est_.prog.reputacao = std::max(0, est_.prog.reputacao - cfg::PERDA_DESISTENCIA);
-                est_.saidas.push_back({id, true, Relogio::now()});
+                est_.saidas.push_back({id, true, Relogio::now(), true});
                 registrar(eu + ": desistiu, foi embora");
                 return;
             }
