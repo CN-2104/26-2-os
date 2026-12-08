@@ -140,7 +140,7 @@ void Dia::porta() {
         double fracao;
         {
             SecaoCritica s(mutex_);
-            if (!est_.portaAberta) break;
+            if (!est_.portaAberta || cancelar_) break;
             fracao = 1.0 - est_.segundosRestantes / duracao_;
         }
         // Os clientes chegam cada vez mais rápido ao longo do dia.
@@ -152,7 +152,7 @@ void Dia::porta() {
             int id;
             {
                 SecaoCritica s(mutex_);
-                if (!est_.portaAberta) break;
+                if (!est_.portaAberta || cancelar_) break;
                 id = est_.proximoCliente++;
                 ++est_.clientesAtivos;
                 registrar("porta: criou a thread do cliente " + std::to_string(id));
@@ -400,10 +400,8 @@ void Dia::entrada() {
             case 'A':
             case 'S':
             case 'D': {
-                {
-                    SecaoCritica s(mutex_);
-                    filaTeclas_.push_back(c);
-                }
+                SecaoCritica s(mutex_);
+                filaTeclas_.push_back(c);
                 teclas_.up();
                 break;
             }
@@ -425,7 +423,7 @@ void Dia::contratar() {
     int indice;
     {
         SecaoCritica s(mutex_);
-        if (!est_.portaAberta) return;
+        if (!est_.portaAberta || cancelar_) return;
         if (est_.prog.contratados >= cfg::MAX_CONTRATADOS) {
             registrar("entrada: já tem barbeiros demais");
             return;
