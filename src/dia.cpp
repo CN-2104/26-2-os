@@ -465,6 +465,9 @@ void Dia::entrada() {
             case 'C':
                 contratar();
                 break;
+            case '\t':
+                painel_.store(!painel_.load());
+                break;
             case 'Q':
                 abortou_ = true;
                 cancelar_ = true;
@@ -523,6 +526,7 @@ Quadro Dia::capturar() {
         q.agora = agora;
     }
     q.paciencia = paciencia_;
+    q.painel = painel_.load();
     const auto& e = q.estado;
     const int nBarbeiros = std::min(static_cast<int>(e.barbeiros.size()), cfg::MAX_BARBEIROS);
     q.semaforos = {

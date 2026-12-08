@@ -100,4 +100,5 @@ struct Quadro {
     Relogio::time_point agora{};
     std::chrono::milliseconds paciencia{cfg::PACIENCIA};
     int threadsVivas = 0;
+    bool painel = false;
 };
