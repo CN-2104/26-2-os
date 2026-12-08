@@ -24,7 +24,7 @@ bash tools/cenarios.sh
 O script compila `make` e `make tsan`, executa os cenários `(a)` a `(e)` usando `./barbearia-tsan` (com `setarch $(uname -m) -R` no Linux), verifica se há relatórios do ThreadSanitizer e grava os artefatos em `test-out/`.
 
 Opções úteis:
-- `--esperado-falhar ""` — exige que todos os cenários passem (por padrão, `e` está marcado como esperado-falhar até o conserto da porta fechada).
+- `--esperado-falhar ""` — exige que todos os cenários passem (é o padrão: o conserto da porta fechada, PR #1, já está na main).
 - `--esperado-falhar e` — marca o cenário `e` como esperado-falhar (também aceita `ESPERADO_FALHAR=e`).
 - `--apenas a,b,d` — roda apenas os cenários selecionados.
 - `--saida DIR` — altera o diretório de saída (padrão: `test-out`).

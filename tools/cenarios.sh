@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-ESPERADO_FALHAR="${ESPERADO_FALHAR-e}"
+ESPERADO_FALHAR="${ESPERADO_FALHAR-}"
 SAIDA_DIR="${SAIDA_DIR:-test-out}"
 FAZER_BUILD=1
 APENAS=""
@@ -12,7 +12,7 @@ APENAS=""
 uso() {
     cat <<'EOF'
 uso: bash tools/cenarios.sh [opções]
-  --esperado-falhar LISTA  cenários que podem falhar (vírgula, ex.: e; padrão: e; "" exige todos)
+  --esperado-falhar LISTA  cenários que podem falhar (vírgula, ex.: e; padrão: nenhum, todos devem passar)
   --saida DIR              diretório de saída para snaps, PNGs e logs (padrão: test-out)
   --apenas LISTA           roda apenas os cenários indicados (ex.: a,b,d)
   --sem-build              não executa make / make tsan antes dos cenários
