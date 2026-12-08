@@ -153,6 +153,8 @@ Todos os parâmetros ficam centralizados em `src/config.hpp` (e o estado inicial
 | Reputação inicial e máxima | 100 | `cfg::REPUTACAO_MAX` |
 | Ganho de reputação por cliente atendido | +2 (até o teto de 100) | `cfg::GANHO_REPUTACAO` |
 | Perda de reputação por cliente sem cadeira | -10 | `cfg::PERDA_REPUTACAO` |
+| Paciência na cadeira de espera | 12 segundos | `cfg::PACIENCIA` |
+| Perda de reputação por cliente que desistiu de esperar | -5 | `cfg::PERDA_DESISTENCIA` |
 | Tempo padrão de porta aberta | 60 segundos | `cfg::DURACAO_DIA_PADRAO` |
 | Tempo de corte do barbeiro contratado | ~3,5 segundos (varia ±20%) | `cfg::SEGUNDOS_CORTE_CONTRATADO` |
 | Chance de chegarem 2 clientes juntos | 35% | `cfg::CHANCE_DUPLA` |
@@ -166,7 +168,7 @@ Todos os parâmetros ficam centralizados em `src/config.hpp` (e o estado inicial
 
 **Ritmo das chegadas:**
 
-- O intervalo base entre chegadas começa em `4,5 s` no dia 1 e diminui `0,5 s` a cada novo dia, até o mínimo de `1,2 s` (`max(1.2, 4.5 - 0.5 * (dia - 1))` em `Dia::porta()`).
+- O intervalo base entre chegadas começa em `2,5 s` no dia 1 (`cfg::INTERVALO_CHEGADA_BASE`) e diminui `0,5 s` a cada novo dia, até o mínimo de `1,2 s` (em `Dia::porta()`).
 - Dentro de um mesmo dia, o intervalo entre chegadas encolhe aos poucos, até 40% menor perto do fechamento.
 
 **Fim do dia, loja e derrota:**
@@ -188,7 +190,7 @@ Cada região da tela tem um papel claro:
 2. **Porta e saídas (esquerda superior):** mostra a porta (cinza aberta, vermelha fechada). Ao lado aparecem, por 2,5 s, os clientes que acabaram de sair: `← XX corte novo` em verde ou `← XX sem cadeira` em vermelho.
 3. **Cadeiras de barbeiro (direita superior):** mostra `VOCÊ` (em amarelo) e os contratados (`BARBEIRO 2` a `BARBEIRO 4`, em roxo). Cada cadeira exibe `zZz` quando o barbeiro dorme ou `(XX)` com o número do cliente em atendimento, o estado (`dormindo`, `chamando`, `cortando`) e o progresso (sequência `A/S/D` para você; barra `■□` para contratados).
 4. **Cadeiras de espera (esquerda inferior):** cada quadrado representa uma cadeira. Vazio indica livre; número verde indica cliente esperando; borda vermelha com `2 !!` (ou mais) indica sobreposição no modo demonstração.
-5. **Números do dia (direita inferior):** traz `atendidos`, `foram embora`, `tempo dormindo` (seu tempo esperando em `clientes_.down()`), `threads vivas` (4 fixas + barbeiros + clientes ativos) e `sobreposições` (no modo demonstração).
+5. **Números do dia (direita inferior):** traz `atendidos`, `foram embora` (sem cadeira), `desistiram` (cansaram de esperar), `tempo dormindo` (seu tempo esperando em `clientes_.down()`), `threads vivas` (4 fixas + barbeiros + clientes ativos) e `sobreposições` (no modo demonstração).
 6. **O que as threads estão fazendo (log):** exibe as 4 mensagens mais recentes registradas pelas threads (chegadas, `up`, `down`, cortes e saídas), com a mais nova destacada em negrito.
 7. **Faixa de semáforos (última linha):** mostra `clientes`, `barbeiros` e `mutex`. Cada item exibe o nome, quadradinhos `■` (valor atual) e `□` (capacidade de exibição), o valor numérico e, quando há threads bloqueadas esperando aquele semáforo, a contagem azul `(N no down)`. Se o valor for `0` e houver alguém no `down`, o nome do semáforo fica vermelho.
 
@@ -202,6 +204,7 @@ Cada região da tela tem um papel claro:
 | `Q` | Menu | Fecha o jogo. |
 | `A`, `S`, `D` | Durante o dia | Avança o corte do cliente na sua cadeira, na ordem exibida. |
 | `C` | Durante o dia | Contrata um barbeiro por R$ 150 (com porta aberta), criando uma thread na hora. |
+| `Tab` | Durante o dia | Abre e fecha o painel "POR DENTRO" com todos os semáforos e threads ao vivo. |
 | `Q` | Durante o dia | Encerra o dia e vai ao placar e à loja, mantendo caixa, cadeiras e barbeiros. Quem estava esperando vai embora sem punição. |
 | `1` | Fim do dia (loja) | Compra uma cadeira de espera nova (R$ 100, até 6). |
 | `2` | Fim do dia (loja) | Contrata um barbeiro (R$ 150, até 3). |
@@ -415,28 +418,30 @@ Esta seção resume as melhorias feitas depois da primeira versão do jogo.
 
 O fechamento com prazo, o `Q` que encerra só o dia e as guardas de cancelamento (`porta()` e `contratar()` param com `cancelar_`; `Semaforo::down(cancelar)` testa o cancelamento antes de esperar) já estão descritos no corpo deste manual.
 
-> Pacote B (se entrar)
-
-O **Pacote B (paciência, aperto de mão completo e painel)** constrói sobre o Pacote A e adiciona quatro melhorias de sincronização, ritmo e visualização:
+O **pacote B** trata da paciência dos clientes, do aperto de mão completo e do painel:
 
 #### 1. Paciência na fila com contador `esperando` e `try_down` (`src/dia.cpp`, `src/semaforo.hpp`, `src/estado.hpp`, `src/tela.cpp`)
-Cada cadeira de espera ganha uma barra de paciência (verde, amarela e vermelha) e o cliente passa a esperar em `barbeiros` com prazo total limitado (ex.: 12 s). Para evitar fichas sobrando em `clientes` quando alguém desiste, entra um contador inteiro `esperando` protegido por `mutex_`:
+Cada cadeira de espera ganha uma barra de paciência (verde, amarela e vermelha) e o cliente passa a esperar em `barbeiros` com prazo total de 12 s (`cfg::PACIENCIA`; para testes, a variável de ambiente `BARBEARIA_PACIENCIA` muda esse valor, entre 0,5 s e 3600 s). O prazo total vem de `Semaforo::down(prazo, cancelar)`. Para evitar fichas sobrando em `clientes` quando alguém desiste, entra um contador inteiro `esperando` protegido por `mutex_`:
 
 - Ao sentar, o cliente faz `++esperando` e `clientes_.up()` dentro do `mutex_`.
-- Se o prazo em `barbeiros` vencer, o cliente entra no `mutex_` e tenta `barbeiros_.try_down()`. Se conseguir, significa que foi chamado no último instante e segue para o atendimento. Se falhar, faz `--esperando`, chama `clientes_.try_down()`, levanta da cadeira e vai embora (somando no placar `desistiram` e perdendo reputação).
-- Do lado do barbeiro, após `clientes_.down()`, ele entra no `mutex_`: se `esperando == 0`, era uma ficha órfã de quem desistiu e o barbeiro volta a dormir; senão, faz `--esperando`, muda para `Chamando` e chama `barbeiros_.up()` dentro da mesma região crítica.
+- Se o prazo em `barbeiros` vencer, o cliente entra no `mutex_` e tenta `barbeiros_.try_down()`. Se conseguir, significa que foi chamado no último instante e segue para o atendimento. Se falhar, faz `--esperando`, chama `clientes_.try_down()`, levanta da cadeira e vai embora (somando no placar `desistiram` e perdendo 5 de reputação).
+- Do lado do barbeiro, após `clientes_.down()`, ele entra no `mutex_`: se `esperando == 0`, era uma ficha órfã de quem desistiu: o log mostra "ficha de quem desistiu, volta a dormir" e o barbeiro volta a dormir; senão, faz `--esperando`, muda para `Chamando` e chama `barbeiros_.up()` dentro da mesma região crítica.
 
 #### 2. Aperto de mão completo com o 7º semáforo `saiu[i]` (`src/dia.hpp`, `src/dia.cpp`)
-No protocolo atual, após `corteFeito_[i]->up()`, o barbeiro volta imediatamente ao início do laço. Se o cliente que acabou o corte sofrer preempção antes de consumir esse `up`, um próximo cliente do mesmo barbeiro pode consumi-lo no lugar dele.
+Na primeira versão, após `corteFeito_[i]->up()`, o barbeiro volta imediatamente ao início do laço. Se o cliente que acabou o corte sofrer preempção antes de consumir esse `up`, um próximo cliente do mesmo barbeiro pode consumi-lo no lugar dele.
 
 O novo semáforo `saiu[i]` (um por barbeiro, valor inicial `0`) fecha esse problema: depois de sair de `corteFeito_[b]->down()`, o cliente chama `saiu[b]->up()`, e o barbeiro espera `saiu[i]->down()` antes de voltar a dormir. O protocolo passa a ter três etapas: `sentou[i]`, `corte_feito[i]` e `saiu[i]`.
 
-![Mapa de threads e semáforos no Pacote B](docs/por-dentro-pacote-b.svg)
+![Mapa de threads e semáforos com o pacote B](docs/por-dentro-pacote-b.svg)
 
 #### 3. Intervalo base de chegada em 2,5 s (`src/dia.cpp`, `Dia::porta()`)
 Reduz o intervalo inicial de 4,5 s para 2,5 s para que a fila e os bloqueios em `barbeiros` aconteçam já no primeiro dia.
 
 #### 4. Painel ao vivo na tecla `Tab` (`src/dia.cpp`, `src/tela.cpp`)
-Alterna a tela do jogo para um painel com os 7 tipos de semáforo (valor e threads no `down`) e o estado atual das threads vivas (até 17 linhas, resumindo clientes extras como `"+N clientes"`), tornando visíveis ao vivo `sentou[i]`, `corte_feito[i]`, `saiu[i]` e `teclas`.
+Alterna a tela do jogo para um painel com todos os semáforos (valor e threads no `down`), o contador `esperando` e o estado das threads vivas, tornando visíveis ao vivo `sentou[i]`, `corte_feito[i]`, `saiu[i]` e `teclas`. A thread de desenho continua sendo a única que chama o ncurses: `Dia::capturar()` copia tudo sob o `mutex_`.
 
-![Painel ao vivo na tecla Tab (Pacote B)](docs/painel-tab.svg)
+![Barras de paciência sob as cadeiras de espera](docs/paciencia.png)
+
+![Painel POR DENTRO aberto com Tab, com dois barbeiros](docs/painel-tab.png)
+
+No painel, azul indica threads bloqueadas no `down` e vermelho indica semáforo em 0 com fila. O placar do fim do dia também mostra a linha `Desistiram`.
