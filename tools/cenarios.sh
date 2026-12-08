@@ -234,8 +234,12 @@ snap demo_15s
 png demo_15s
 key Q
 expect_any [Enter] jogar || FIM DO DIA || BARBEARIA FECHADA 5
+# Cada tela chama flushinp() ao abrir: espere ela assentar antes do próximo Q.
+wait 1
 key Q
-wait 0.3
+wait 1
+key Q
+wait 1
 key Q
 '
 
@@ -250,8 +254,9 @@ key Q
 expect_any [Enter] jogar || FIM DO DIA 5
 snap apos_q
 png apos_q
+wait 1
 key Q
-wait 0.3
+wait 1
 key Q
 '
 
