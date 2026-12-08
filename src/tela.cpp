@@ -162,7 +162,7 @@ void Tela::manual() {
         {"CONTROLES", AMARELO},
         {"  A, S, D   cortar: aperte as teclas na ordem mostrada (rápido = gorjeta)", NENHUMA},
         {"  C         contratar um barbeiro (R$ 150): cria uma thread na hora", NENHUMA},
-        {"  Q         encerrar o dia e voltar ao menu", NENHUMA},
+        {"  Q         encerrar o dia (no placar/loja, Q volta ao menu)", NENHUMA},
         {"", NENHUMA},
         {"THREADS", AMARELO},
         {"  cliente (uma por cliente), barbeiro (você e os contratados),", NENHUMA},
@@ -297,7 +297,7 @@ void Tela::desenharDia(const Quadro& q) {
     }
 
     // Controles e faixa dos semáforos
-    escrever(22, 1, "[A][S][D] cortar na ordem · [C] contratar R$ 150 · [Q] encerrar", CINZA);
+    escrever(22, 1, "[A][S][D] cortar na ordem · [C] contratar R$ 150 · [Q] encerrar o dia", CINZA);
     int x = 1;
     for (const auto& s : q.semaforos) {
         bool preso = s.valor <= 0 && s.bloqueados > 0;

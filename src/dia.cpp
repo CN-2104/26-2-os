@@ -122,7 +122,6 @@ ResultadoDia Dia::executar() {
     r.foramEmbora = est_.foramEmbora;
     r.sobreposicoes = est_.sobreposicoes;
     r.segundosDormindo = est_.segundosDormindo;
-    r.abortou = abortou_;
     r.faliu = faliu;
     return r;
 }
@@ -412,7 +411,6 @@ void Dia::entrada() {
                 contratar();
                 break;
             case 'Q':
-                abortou_ = true;
                 cancelar_ = true;
                 break;
             default:
