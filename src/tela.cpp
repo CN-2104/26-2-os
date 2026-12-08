@@ -126,7 +126,9 @@ void desenharSemaforoLinha(int y, const ValorSemaforo& s, const std::string& des
     escreverClip(y, 42, desc, 37, CINZA);
 }
 
-void desenharSemaforosBarbeiroLinha(int y, const SemaforosBarbeiro& sb) {
+// Uma linha por barbeiro; o rótulo b1, b2... casa com "barbeiro 1", "barbeiro 2"
+// da lista de threads (índice i = barbeiro i + 1).
+void desenharSemaforosBarbeiroLinha(int y, int i, const SemaforosBarbeiro& sb) {
     auto larguraItem = [](const ValorSemaforo& s, bool curto) {
         int w = largura(s.nome) + 1 + s.maximo + 1 + largura(std::to_string(s.valor));
         if (s.bloqueados > 0) {
@@ -137,12 +139,13 @@ void desenharSemaforosBarbeiroLinha(int y, const SemaforosBarbeiro& sb) {
     };
     const ValorSemaforo* itens[3] = {&sb.sentou, &sb.corteFeito, &sb.saiu};
     int total = 0;
-    for (int i = 0; i < 3; ++i) total += larguraItem(*itens[i], false) + (i > 0 ? 2 : 0);
-    bool curto = (2 + total > W - 1);
+    for (int j = 0; j < 3; ++j) total += larguraItem(*itens[j], false) + (j > 0 ? 2 : 0);
+    bool curto = (5 + total > W - 1);
 
-    int x = 2;
-    for (int i = 0; i < 3; ++i) {
-        const auto& s = *itens[i];
+    escrever(y, 1, "b" + std::to_string(i + 1), ROXO);
+    int x = 5;
+    for (int j = 0; j < 3; ++j) {
+        const auto& s = *itens[j];
         bool preso = s.valor <= 0 && s.bloqueados > 0;
         escrever(y, x, s.nome, preso ? VERMELHO : CINZA, preso ? A_BOLD : A_NORMAL);
         x += largura(s.nome) + 1;
@@ -179,8 +182,8 @@ void desenharPainel(const Quadro& q) {
     desenharSemaforoLinha(7, q.semaforoTeclas, "teclas A/S/D do seu corte");
 
     int y = 8;
-    for (const auto& sb : q.semaforosBarbeiros) {
-        desenharSemaforosBarbeiroLinha(y++, sb);
+    for (int i = 0; i < static_cast<int>(q.semaforosBarbeiros.size()); ++i) {
+        desenharSemaforosBarbeiroLinha(y++, i, q.semaforosBarbeiros[i]);
     }
 
     // Lista resumida de threads (o painel inteiro ocupa linhas 3..19 = 17 linhas no máximo)
@@ -395,6 +398,24 @@ void Tela::desenharDia(const Quadro& q) {
 
     if (q.painel) {
         desenharPainel(q);
+        // Sequência do seu corte também no painel: dá para explicar sem perder clientes.
+        if (!e.barbeiros.empty()) {
+            const Barbeiro& eu = e.barbeiros[0];
+            if (eu.estado == EstadoBarbeiro::Cortando && !eu.sequencia.empty()) {
+                escrever(20, 1, "seu corte:", CINZA);
+                for (int k = 0; k < static_cast<int>(eu.sequencia.size()); ++k) {
+                    std::string t(1, eu.sequencia[k]);
+                    const int x = 12 + 2 * k;
+                    if (k < eu.acertos)
+                        escrever(20, x, t, VERDE, A_REVERSE | A_BOLD);
+                    else if (k == eu.acertos)
+                        escrever(20, x, t, NENHUMA, A_BOLD | A_UNDERLINE);
+                    else
+                        escrever(20, x, t, CINZA);
+                }
+                if (eu.errou) escrever(20, 14 + 2 * static_cast<int>(eu.sequencia.size()), "errou!", VERMELHO, A_BOLD);
+            }
+        }
         refresh();
         return;
     }
@@ -404,7 +425,9 @@ void Tela::desenharDia(const Quadro& q) {
     caixa(4, 1, 7, 5, e.portaAberta ? CINZA : VERMELHO);
     int y = 4;
     for (auto it = e.saidas.rbegin(); it != e.saidas.rend() && y <= 9; ++it, ++y) {
-        if (it->irritado)
+        if (it->desistiu)
+            escrever(y, 8, "← " + id2(it->cliente) + " desistiu", AMARELO, A_BOLD);
+        else if (it->irritado)
             escrever(y, 8, "← " + id2(it->cliente) + " sem cadeira", VERMELHO, A_BOLD);
         else
             escrever(y, 8, "← " + id2(it->cliente) + " corte novo", VERDE);
