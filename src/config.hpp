@@ -20,6 +20,7 @@ inline constexpr int PERDA_REPUTACAO = 10;  // cliente que vai embora sem cadeir
 inline constexpr int GANHO_REPUTACAO = 2;   // cliente atendido
 
 inline constexpr int DURACAO_DIA_PADRAO = 60;            // segundos com a porta aberta
+inline constexpr double INTERVALO_CHEGADA_BASE = 2.5;     // segundos entre clientes no dia 1
 inline constexpr double SEGUNDOS_CORTE_CONTRATADO = 3.5;  // corte automático
 inline constexpr double CHANCE_DUPLA = 0.35;              // dois clientes chegam juntos
 

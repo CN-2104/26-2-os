@@ -140,7 +140,7 @@ void Dia::porta() {
     double base;
     {
         SecaoCritica s(mutex_);
-        base = std::max(1.2, 4.5 - 0.5 * (est_.prog.dia - 1));
+        base = std::max(1.2, cfg::INTERVALO_CHEGADA_BASE - 0.5 * (est_.prog.dia - 1));
     }
 
     while (!cancelar_) {
