@@ -162,7 +162,7 @@ void Tela::manual() {
         {"CONTROLES", AMARELO},
         {"  A, S, D   cortar: aperte as teclas na ordem mostrada (rápido = gorjeta)", NENHUMA},
         {"  C         contratar um barbeiro (R$ 150): cria uma thread na hora", NENHUMA},
-        {"  Q         encerrar o dia e voltar ao menu", NENHUMA},
+        {"  Q         encerrar o dia (no placar/loja, Q volta ao menu)", NENHUMA},
         {"", NENHUMA},
         {"THREADS", AMARELO},
         {"  cliente (uma por cliente), barbeiro (você e os contratados),", NENHUMA},
@@ -171,10 +171,11 @@ void Tela::manual() {
         {"SEMÁFOROS", AMARELO},
         {"  clientes  = 0  clientes esperando; o barbeiro dorme no down", NENHUMA},
         {"  barbeiros = 0  barbeiros livres; o cliente espera a vez no down", NENHUMA},
-        {"  mutex     = 1  protege o contador de cadeiras ocupadas", NENHUMA},
+        {"  mutex     = 1  protege todo o estado compartilhado", NENHUMA},
+        {"                 (cadeiras, caixa, placar, log e fila de teclas)", NENHUMA},
         {"", NENHUMA},
-        {"Fim do dia: a porta fecha, os últimos são atendidos e a principal faz", NENHUMA},
-        {"join em todas as threads. Depois, gaste o caixa em cadeiras ou barbeiros.", NENHUMA},
+        {"Fim do dia: a porta fecha, os últimos são atendidos (20 s sem corte encerra)", NENHUMA},
+        {"e a principal faz join em todas. Depois, gaste o caixa na loja.", NENHUMA},
         {"", NENHUMA},
         {"[qualquer tecla] voltar", CINZA},
     };
@@ -297,7 +298,7 @@ void Tela::desenharDia(const Quadro& q) {
     }
 
     // Controles e faixa dos semáforos
-    escrever(22, 1, "[A][S][D] cortar na ordem · [C] contratar R$ 150 · [Q] encerrar", CINZA);
+    escrever(22, 1, "[A][S][D] cortar na ordem · [C] contratar R$ 150 · [Q] encerrar o dia", CINZA);
     int x = 1;
     for (const auto& s : q.semaforos) {
         bool preso = s.valor <= 0 && s.bloqueados > 0;

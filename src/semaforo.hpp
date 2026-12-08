@@ -29,9 +29,10 @@ public:
         --valor_;
     }
 
-    // down() que desiste se `cancelar` virar true (fim do dia ou jogador saiu).
+    // down() que desiste se `cancelar` virar true (fim do dia ou Q).
     // Usa try_acquire_for para o jogo nunca congelar esperando um up que não vem.
     bool down(const std::atomic<bool>& cancelar) {
+        if (cancelar.load()) return false;
         ++bloqueados_;
         while (!sem_.try_acquire_for(cfg::PASSO)) {
             if (cancelar.load()) {
