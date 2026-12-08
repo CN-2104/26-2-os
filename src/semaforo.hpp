@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <semaphore>
@@ -29,9 +30,10 @@ public:
         --valor_;
     }
 
-    // down() que desiste se `cancelar` virar true (fim do dia ou jogador saiu).
+    // down() que desiste se `cancelar` virar true (fim do dia ou Q).
     // Usa try_acquire_for para o jogo nunca congelar esperando um up que não vem.
     bool down(const std::atomic<bool>& cancelar) {
+        if (cancelar.load()) return false;
         ++bloqueados_;
         while (!sem_.try_acquire_for(cfg::PASSO)) {
             if (cancelar.load()) {
@@ -42,6 +44,35 @@ public:
         --bloqueados_;
         --valor_;
         return true;
+    }
+
+    // down() com prazo total que também desiste se `cancelar` virar true.
+    bool down(std::chrono::milliseconds prazo, const std::atomic<bool>& cancelar) {
+        if (cancelar.load()) return false;
+        if (sem_.try_acquire()) {
+            --valor_;
+            return true;
+        }
+        const auto fim = std::chrono::steady_clock::now() + prazo;
+        ++bloqueados_;
+        while (true) {
+            if (cancelar.load()) {
+                --bloqueados_;
+                return false;
+            }
+            const auto agora = std::chrono::steady_clock::now();
+            if (agora >= fim) {
+                --bloqueados_;
+                return false;
+            }
+            const auto passo =
+                std::min<std::chrono::steady_clock::duration>(cfg::PASSO, fim - agora);
+            if (sem_.try_acquire_for(passo)) {
+                --bloqueados_;
+                --valor_;
+                return true;
+            }
+        }
     }
 
     // Tenta sem bloquear.
