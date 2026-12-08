@@ -40,6 +40,7 @@ precisa ter pelo menos 80x24.
 | D | menu | liga/desliga o modo demonstração |
 | A, S, D | jogo | cortar: apertar na ordem mostrada (rápido = gorjeta) |
 | C | jogo | contratar um barbeiro (R$ 150), cria uma thread na hora |
+| Tab | jogo | abrir/fechar o painel "Por dentro" (semáforos e threads ao vivo) |
 | Q | jogo / fim do dia / menu | encerrar o dia (vai ao placar) / voltar ao menu / sair |
 | 1, 2 | fim do dia | comprar cadeira de espera / contratar barbeiro |
 

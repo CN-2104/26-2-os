@@ -21,6 +21,7 @@ struct ResultadoDia {
     Progresso prog;
     int atendidos = 0;
     int foramEmbora = 0;
+    int desistiram = 0;
     int sobreposicoes = 0;
     double segundosDormindo = 0;
     bool faliu = false;    // reputação chegou a zero
@@ -94,6 +95,7 @@ private:
     std::atomic<bool> cancelar_{false};
     std::atomic<bool> pararEntrada_{false};
     std::atomic<bool> pararDesenho_{false};
+    std::atomic<bool> painel_{false};
 
     // Barbeiros podem ser contratados durante o dia pela thread de entrada.
     std::mutex threadsMtx_;

@@ -141,6 +141,7 @@ ResultadoDia Dia::executar() {
     r.prog = est_.prog;
     r.atendidos = est_.atendidos;
     r.foramEmbora = est_.foramEmbora;
+    r.desistiram = est_.desistiram;
     r.sobreposicoes = est_.sobreposicoes;
     r.segundosDormindo = est_.segundosDormindo;
     r.faliu = faliu || est_.prog.reputacao <= 0;
@@ -291,7 +292,7 @@ void Dia::cliente(int id) {
                 levantar(cadeira, id);
                 ++est_.desistiram;
                 est_.prog.reputacao = std::max(0, est_.prog.reputacao - cfg::PERDA_DESISTENCIA);
-                est_.saidas.push_back({id, true, Relogio::now()});
+                est_.saidas.push_back({id, true, Relogio::now(), true});
                 registrar(eu + ": desistiu, foi embora");
                 return;
             }
@@ -476,6 +477,9 @@ void Dia::entrada() {
             case 'C':
                 contratar();
                 break;
+            case '\t':
+                painel_.store(!painel_.load());
+                break;
             case 'Q':
                 cancelar_ = true;
                 break;
@@ -530,16 +534,28 @@ Quadro Dia::capturar() {
         const auto agora = Relogio::now();
         std::erase_if(est_.saidas, [&](const Saida& x) { return agora - x.quando > 2500ms; });
         q.estado = est_;
+        q.agora = agora;
     }
+    q.paciencia = paciencia_;
+    q.painel = painel_.load();
     const auto& e = q.estado;
+    const int nBarbeiros = std::min(static_cast<int>(e.barbeiros.size()), cfg::MAX_BARBEIROS);
     q.semaforos = {
         {"clientes", clientes_.valor(), e.prog.cadeiras, clientes_.bloqueados()},
-        {"barbeiros", barbeiros_.valor(), static_cast<int>(e.barbeiros.size()),
-         barbeiros_.bloqueados()},
+        {"barbeiros", barbeiros_.valor(), nBarbeiros, barbeiros_.bloqueados()},
         {"mutex", mutex_.valor(), 1, mutex_.bloqueados()},
     };
+    q.semaforoTeclas = {"teclas", teclas_.valor(), 1, teclas_.bloqueados()};
+    q.semaforosBarbeiros.reserve(nBarbeiros);
+    for (int i = 0; i < nBarbeiros; ++i) {
+        q.semaforosBarbeiros.push_back({
+            {sentou_[i]->nome(), sentou_[i]->valor(), 1, sentou_[i]->bloqueados()},
+            {corteFeito_[i]->nome(), corteFeito_[i]->valor(), 1, corteFeito_[i]->bloqueados()},
+            {saiu_[i]->nome(), saiu_[i]->valor(), 1, saiu_[i]->bloqueados()},
+        });
+    }
     // principal + porta + entrada + desenho + barbeiros + clientes
-    q.threadsVivas = 4 + static_cast<int>(e.barbeiros.size()) + e.clientesAtivos;
+    q.threadsVivas = 4 + nBarbeiros + e.clientesAtivos;
     return q;
 }
 
