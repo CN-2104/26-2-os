@@ -21,9 +21,9 @@ struct ResultadoDia {
     Progresso prog;
     int atendidos = 0;
     int foramEmbora = 0;
+    int desistiram = 0;
     int sobreposicoes = 0;
     double segundosDormindo = 0;
-    bool abortou = false;  // jogador apertou Q
     bool faliu = false;    // reputação chegou a zero
 };
 
@@ -42,9 +42,10 @@ struct ResultadoDia {
 //   clientes   = 0  clientes esperando; o barbeiro dorme no down
 //   barbeiros  = 0  barbeiros livres; o cliente espera a vez no down
 //   mutex      = 1  exclusão mútua das cadeiras e do resto do estado
-// e mais dois por barbeiro para combinar o corte com o cliente:
+// e mais três por barbeiro para combinar o corte com o cliente:
 //   sentou[i]      = 0  o cliente avisa que sentou na cadeira do barbeiro i
 //   corte_feito[i] = 0  o barbeiro i avisa que o corte terminou
+//   saiu[i]        = 0  o cliente confirma que saiu da cadeira do barbeiro i
 // e um para a entrada passar teclas ao seu barbeiro:
 //   teclas     = 0  teclas de corte na fila
 class Dia {
@@ -78,6 +79,7 @@ private:
     Tela& tela_;
     const bool demo_;
     const int duracao_;
+    const std::chrono::milliseconds paciencia_;
 
     Semaforo clientes_{"clientes", 0};
     Semaforo barbeiros_{"barbeiros", 0};
@@ -85,6 +87,7 @@ private:
     Semaforo teclas_{"teclas", 0};
     std::array<std::unique_ptr<Semaforo>, cfg::MAX_BARBEIROS> sentou_;
     std::array<std::unique_ptr<Semaforo>, cfg::MAX_BARBEIROS> corteFeito_;
+    std::array<std::unique_ptr<Semaforo>, cfg::MAX_BARBEIROS> saiu_;
 
     Estado est_;                   // protegido por mutex_
     std::deque<char> filaTeclas_;  // protegido por mutex_
@@ -92,7 +95,7 @@ private:
     std::atomic<bool> cancelar_{false};
     std::atomic<bool> pararEntrada_{false};
     std::atomic<bool> pararDesenho_{false};
-    std::atomic<bool> abortou_{false};
+    std::atomic<bool> painel_{false};
 
     // Barbeiros podem ser contratados durante o dia pela thread de entrada.
     std::mutex threadsMtx_;

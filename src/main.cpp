@@ -54,7 +54,6 @@ void jogar(Tela& tela, const Opcoes& op, bool demo) {
             tela.derrota(r);
             return;
         }
-        if (r.abortou) return;
 
         // Loja entre os dias.
         while (true) {

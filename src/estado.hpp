@@ -40,6 +40,15 @@ struct Saida {
     int cliente;
     bool irritado;  // foi embora sem ser atendido
     Relogio::time_point quando;
+    bool desistiu = false;  // cansou de esperar (não é "sem cadeira")
+};
+
+struct InfoCliente {
+    int id;
+    enum class Onde { Cadeira, Chamado, Cortando } onde;
+    Relogio::time_point prazoFim;
+    int cadeira;
+    int barbeiro;
 };
 
 // Estado compartilhado do dia. Toda leitura e escrita acontece dentro do
@@ -49,11 +58,14 @@ struct Estado {
     std::vector<Cadeira> cadeiras;
     std::vector<Barbeiro> barbeiros;
     std::vector<Saida> saidas;
+    std::vector<InfoCliente> clientesInfo;
     std::deque<std::string> log;
 
     int atendidos = 0;
     int foramEmbora = 0;
+    int desistiram = 0;
     int sobreposicoes = 0;     // modo demonstração
+    int esperando = 0;         // clientes sentados esperando barbeiro
     int clientesAtivos = 0;    // threads de cliente vivas
     int proximoCliente = 1;
     double segundosDormindo = 0;
@@ -74,9 +86,20 @@ struct ValorSemaforo {
     int bloqueados;  // threads esperando no down agora
 };
 
+struct SemaforosBarbeiro {
+    ValorSemaforo sentou;
+    ValorSemaforo corteFeito;
+    ValorSemaforo saiu;
+};
+
 // Tudo o que a thread de desenho precisa para um quadro.
 struct Quadro {
     Estado estado;
     std::vector<ValorSemaforo> semaforos;
+    std::vector<SemaforosBarbeiro> semaforosBarbeiros;
+    ValorSemaforo semaforoTeclas{"teclas", 0, 1, 0};
+    Relogio::time_point agora{};
+    std::chrono::milliseconds paciencia{cfg::PACIENCIA};
     int threadsVivas = 0;
+    bool painel = false;
 };

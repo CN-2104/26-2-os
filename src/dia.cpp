@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <random>
 #include <string>
 
@@ -30,13 +31,26 @@ std::string nomeBarbeiro(int i) {
     return i == 0 ? "você" : "barbeiro " + std::to_string(i + 1);
 }
 
+milliseconds lerPaciencia() {
+    if (const char* env = std::getenv("BARBEARIA_PACIENCIA")) {
+        char* fim = nullptr;
+        double seg = std::strtod(env, &fim);
+        if (fim != env && *fim == '\0' && std::isfinite(seg) && seg > 0.0) {
+            seg = std::clamp(seg, 0.5, 3600.0);  // evita overflow e prazo zero
+            return milliseconds(static_cast<long long>(std::llround(seg * 1000.0)));
+        }
+    }
+    return std::chrono::duration_cast<milliseconds>(cfg::PACIENCIA);
+}
+
 }  // namespace
 
 Dia::Dia(const Progresso& prog, bool demo, int duracaoSegundos, Tela& tela)
-    : tela_(tela), demo_(demo), duracao_(duracaoSegundos) {
+    : tela_(tela), demo_(demo), duracao_(duracaoSegundos), paciencia_(lerPaciencia()) {
     for (int i = 0; i < cfg::MAX_BARBEIROS; ++i) {
         sentou_[i] = std::make_unique<Semaforo>("sentou[" + std::to_string(i) + "]", 0);
         corteFeito_[i] = std::make_unique<Semaforo>("corte_feito[" + std::to_string(i) + "]", 0);
+        saiu_[i] = std::make_unique<Semaforo>("saiu[" + std::to_string(i) + "]", 0);
     }
     est_.prog = prog;
     est_.demo = demo;
@@ -71,6 +85,8 @@ ResultadoDia Dia::executar() {
     std::thread tEntrada(&Dia::entrada, this);
 
     const auto inicio = Relogio::now();
+    std::optional<Relogio::time_point> fechamento;  // último progresso após fechar
+    int atendidosNoFechamento = 0;
     bool faliu = false;
     while (!cancelar_) {
         std::this_thread::sleep_for(cfg::PASSO);
@@ -78,7 +94,14 @@ ResultadoDia Dia::executar() {
         est_.segundosRestantes = std::max(0.0, duracao_ - segundosDesde(inicio));
         if (est_.portaAberta && est_.segundosRestantes <= 0) {
             est_.portaAberta = false;
+            fechamento = Relogio::now();
+            atendidosNoFechamento = est_.atendidos;
             registrar("principal: porta fechada, atendendo quem ficou");
+        }
+        // O prazo conta tempo sem atendimento: cada corte pronto reinicia.
+        if (fechamento && est_.atendidos != atendidosNoFechamento) {
+            atendidosNoFechamento = est_.atendidos;
+            fechamento = Relogio::now();
         }
         if (est_.prog.reputacao <= 0) {
             faliu = true;
@@ -86,6 +109,11 @@ ResultadoDia Dia::executar() {
         }
         // Porta fechada e nenhum cliente lá dentro: o dia acabou.
         if (!est_.portaAberta && est_.clientesAtivos == 0) break;
+        if (fechamento && est_.clientesAtivos > 0 &&
+            Relogio::now() - *fechamento > cfg::PRAZO_FECHAMENTO) {
+            registrar("principal: 20 s sem atendimento, encerrando o dia");
+            break;
+        }
     }
 
     // Encerramento em ordem: ninguém fica preso num down, todos levam join.
@@ -113,10 +141,10 @@ ResultadoDia Dia::executar() {
     r.prog = est_.prog;
     r.atendidos = est_.atendidos;
     r.foramEmbora = est_.foramEmbora;
+    r.desistiram = est_.desistiram;
     r.sobreposicoes = est_.sobreposicoes;
     r.segundosDormindo = est_.segundosDormindo;
-    r.abortou = abortou_;
-    r.faliu = faliu;
+    r.faliu = faliu || est_.prog.reputacao <= 0;
     return r;
 }
 
@@ -127,14 +155,14 @@ void Dia::porta() {
     double base;
     {
         SecaoCritica s(mutex_);
-        base = std::max(1.2, 4.5 - 0.5 * (est_.prog.dia - 1));
+        base = std::max(1.2, cfg::INTERVALO_CHEGADA_BASE - 0.5 * (est_.prog.dia - 1));
     }
 
     while (!cancelar_) {
         double fracao;
         {
             SecaoCritica s(mutex_);
-            if (!est_.portaAberta) break;
+            if (!est_.portaAberta || cancelar_) break;
             fracao = 1.0 - est_.segundosRestantes / duracao_;
         }
         // Os clientes chegam cada vez mais rápido ao longo do dia.
@@ -146,7 +174,7 @@ void Dia::porta() {
             int id;
             {
                 SecaoCritica s(mutex_);
-                if (!est_.portaAberta) break;
+                if (!est_.portaAberta || cancelar_) break;
                 id = est_.proximoCliente++;
                 ++est_.clientesAtivos;
                 registrar("porta: criou a thread do cliente " + std::to_string(id));
@@ -179,11 +207,27 @@ void Dia::porta() {
 void Dia::cliente(int id) {
     struct AoSair {
         Dia* d;
+        int id;
         ~AoSair() {
             SecaoCritica s(d->mutex_);
+            std::erase_if(d->est_.clientesInfo,
+                          [this](const InfoCliente& c) { return c.id == id; });
             --d->est_.clientesAtivos;
         }
-    } aoSair{this};
+    } aoSair{this, id};
+
+    if (cancelar_) return;
+
+    auto atualizarInfo = [&](InfoCliente::Onde onde, int cad, int barb) {
+        for (auto& c : est_.clientesInfo) {
+            if (c.id == id) {
+                c.onde = onde;
+                c.cadeira = cad;
+                c.barbeiro = barb;
+                break;
+            }
+        }
+    };
 
     const std::string eu = "cliente " + std::to_string(id);
     int cadeira;
@@ -202,7 +246,7 @@ void Dia::cliente(int id) {
             SecaoCritica s(mutex_);
             cadeira = cadeiraLivre();
         }
-        std::this_thread::sleep_for(cfg::ATRASO_DEMO);
+        if (!dormir(cfg::ATRASO_DEMO)) return;
         if (cadeira >= 0) {
             SecaoCritica s(mutex_);
             if (!est_.cadeiras[cadeira].clientes.empty()) {
@@ -224,20 +268,35 @@ void Dia::cliente(int id) {
 
     {
         SecaoCritica s(mutex_);
+        est_.clientesInfo.push_back(
+            {id, InfoCliente::Onde::Cadeira, Relogio::now() + paciencia_, cadeira, -1});
+        ++est_.esperando;
+        clientes_.up();  // up não bloqueia; acorda um barbeiro, se houver algum dormindo
         registrar(eu + ": sentou, up(clientes), down(barbeiros)");
     }
-    clientes_.up();  // acorda um barbeiro, se houver algum dormindo
 
-    if (!barbeiros_.down(cancelar_)) {  // espera um barbeiro chamar
-        SecaoCritica s(mutex_);
-        levantar(cadeira, id);
-        return;
-    }
+    bool chamado = barbeiros_.down(paciencia_, cancelar_);  // espera um barbeiro chamar
 
-    // Um barbeiro fez up(barbeiros): procura qual está chamando e senta lá.
+    // Um barbeiro fez up(barbeiros) (ou o prazo venceu): resolve dentro do mutex.
     int b = -1;
     {
         SecaoCritica s(mutex_);
+        if (cancelar_) {
+            levantar(cadeira, id);
+            return;
+        }
+        if (!chamado) {
+            if (!barbeiros_.try_down()) {
+                --est_.esperando;
+                clientes_.try_down();
+                levantar(cadeira, id);
+                ++est_.desistiram;
+                est_.prog.reputacao = std::max(0, est_.prog.reputacao - cfg::PERDA_DESISTENCIA);
+                est_.saidas.push_back({id, true, Relogio::now(), true});
+                registrar(eu + ": desistiu, foi embora");
+                return;
+            }
+        }
         levantar(cadeira, id);
         for (int i = 0; i < static_cast<int>(est_.barbeiros.size()); ++i) {
             auto& bb = est_.barbeiros[i];
@@ -247,11 +306,17 @@ void Dia::cliente(int id) {
                 break;
             }
         }
+        if (b >= 0) atualizarInfo(InfoCliente::Onde::Chamado, -1, b);
     }
-    if (b < 0) return;  // só acontece no encerramento
+    if (b < 0) return;  // defensivo: com a ficha em mãos sempre há um barbeiro Chamando
 
-    sentou_[b]->up();                             // avisa: estou na cadeira
+    sentou_[b]->up();  // avisa: estou na cadeira
+    {
+        SecaoCritica s(mutex_);
+        atualizarInfo(InfoCliente::Onde::Cortando, -1, b);
+    }
     if (!corteFeito_[b]->down(cancelar_)) return;  // espera o corte acabar
+    saiu_[b]->up();                                // avisa: já saí da cadeira
 
     SecaoCritica s(mutex_);
     est_.saidas.push_back({id, false, Relogio::now()});
@@ -289,29 +354,38 @@ void Dia::barbeiro(int i) {
 
         {
             SecaoCritica s(mutex_);
+            if (cancelar_) break;
+            if (est_.esperando == 0) {  // ficha de quem desistiu: volta a dormir
+                registrar(eu + ": ficha de quem desistiu, volta a dormir");
+                continue;
+            }
+            --est_.esperando;
             est_.barbeiros[i].estado = EstadoBarbeiro::Chamando;
+            barbeiros_.up();  // chama o próximo da fila dentro da mesma região crítica
             registrar(eu + ": acordou, up(barbeiros)");
         }
-        barbeiros_.up();  // chama o próximo da fila
 
-        if (!sentou_[i]->down(cancelar_)) break;  // espera o cliente sentar
+        if (!sentou_[i]->down(cancelar_) || cancelar_) break;  // espera o cliente sentar
         {
             SecaoCritica s(mutex_);
             est_.barbeiros[i].estado = EstadoBarbeiro::Cortando;
         }
 
         auto gorjeta = jogador ? cortarComTeclas(i) : cortarSozinho(i);
-        corteFeito_[i]->up();  // libera o cliente (também no encerramento)
         if (!gorjeta) break;
+        corteFeito_[i]->up();  // libera o cliente (só quando o corte terminou)
 
-        SecaoCritica s(mutex_);
-        int ganho = cfg::PRECO_CORTE + *gorjeta;
-        est_.prog.caixa += ganho;
-        est_.prog.reputacao =
-            std::min(cfg::REPUTACAO_MAX, est_.prog.reputacao + cfg::GANHO_REPUTACAO);
-        ++est_.atendidos;
-        registrar(eu + ": corte pronto, +R$ " + std::to_string(ganho) +
-                  (*gorjeta > 0 ? " (gorjeta " + std::to_string(*gorjeta) + ")" : ""));
+        {
+            SecaoCritica s(mutex_);
+            int ganho = cfg::PRECO_CORTE + *gorjeta;
+            est_.prog.caixa += ganho;
+            est_.prog.reputacao =
+                std::min(cfg::REPUTACAO_MAX, est_.prog.reputacao + cfg::GANHO_REPUTACAO);
+            ++est_.atendidos;
+            registrar(eu + ": corte pronto, +R$ " + std::to_string(ganho) +
+                      (*gorjeta > 0 ? " (gorjeta " + std::to_string(*gorjeta) + ")" : ""));
+        }
+        if (!saiu_[i]->down(cancelar_)) break;  // espera o cliente sair da cadeira
     }
 }
 
@@ -341,7 +415,7 @@ std::optional<int> Dia::cortarComTeclas(int i) {
     const auto t0 = Relogio::now();
     int acertos = 0;
     while (acertos < n) {
-        if (!teclas_.down(cancelar_)) return std::nullopt;
+        if (!teclas_.down(cancelar_) || cancelar_) return std::nullopt;
         SecaoCritica s(mutex_);
         if (filaTeclas_.empty()) continue;
         char k = filaTeclas_.front();
@@ -368,12 +442,13 @@ std::optional<int> Dia::cortarSozinho(int i) {
     const double total = cfg::SEGUNDOS_CORTE_CONTRATADO * uniforme(0.8, 1.2);
     const auto t0 = Relogio::now();
     while (true) {
+        if (cancelar_) return std::nullopt;
         double feito = segundosDesde(t0) / total;
         {
             SecaoCritica s(mutex_);
             est_.barbeiros[i].progresso = std::min(1.0, feito);
         }
-        if (feito >= 1.0) return 0;
+        if (feito >= 1.0) return cancelar_ ? std::nullopt : std::optional<int>(0);
         if (!dormir(100ms)) return std::nullopt;
     }
 }
@@ -394,18 +469,18 @@ void Dia::entrada() {
             case 'A':
             case 'S':
             case 'D': {
-                {
-                    SecaoCritica s(mutex_);
-                    filaTeclas_.push_back(c);
-                }
+                SecaoCritica s(mutex_);
+                filaTeclas_.push_back(c);
                 teclas_.up();
                 break;
             }
             case 'C':
                 contratar();
                 break;
+            case '\t':
+                painel_.store(!painel_.load());
+                break;
             case 'Q':
-                abortou_ = true;
                 cancelar_ = true;
                 break;
             default:
@@ -420,7 +495,7 @@ void Dia::contratar() {
     int indice;
     {
         SecaoCritica s(mutex_);
-        if (!est_.portaAberta) return;
+        if (!est_.portaAberta || cancelar_) return;
         if (est_.prog.contratados >= cfg::MAX_CONTRATADOS) {
             registrar("entrada: já tem barbeiros demais");
             return;
@@ -459,16 +534,28 @@ Quadro Dia::capturar() {
         const auto agora = Relogio::now();
         std::erase_if(est_.saidas, [&](const Saida& x) { return agora - x.quando > 2500ms; });
         q.estado = est_;
+        q.agora = agora;
     }
+    q.paciencia = paciencia_;
+    q.painel = painel_.load();
     const auto& e = q.estado;
+    const int nBarbeiros = std::min(static_cast<int>(e.barbeiros.size()), cfg::MAX_BARBEIROS);
     q.semaforos = {
         {"clientes", clientes_.valor(), e.prog.cadeiras, clientes_.bloqueados()},
-        {"barbeiros", barbeiros_.valor(), static_cast<int>(e.barbeiros.size()),
-         barbeiros_.bloqueados()},
+        {"barbeiros", barbeiros_.valor(), nBarbeiros, barbeiros_.bloqueados()},
         {"mutex", mutex_.valor(), 1, mutex_.bloqueados()},
     };
+    q.semaforoTeclas = {"teclas", teclas_.valor(), 1, teclas_.bloqueados()};
+    q.semaforosBarbeiros.reserve(nBarbeiros);
+    for (int i = 0; i < nBarbeiros; ++i) {
+        q.semaforosBarbeiros.push_back({
+            {sentou_[i]->nome(), sentou_[i]->valor(), 1, sentou_[i]->bloqueados()},
+            {corteFeito_[i]->nome(), corteFeito_[i]->valor(), 1, corteFeito_[i]->bloqueados()},
+            {saiu_[i]->nome(), saiu_[i]->valor(), 1, saiu_[i]->bloqueados()},
+        });
+    }
     // principal + porta + entrada + desenho + barbeiros + clientes
-    q.threadsVivas = 4 + static_cast<int>(e.barbeiros.size()) + e.clientesAtivos;
+    q.threadsVivas = 4 + nBarbeiros + e.clientesAtivos;
     return q;
 }
 
