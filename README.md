@@ -83,46 +83,72 @@ Os três da solução dos slides:
 | `barbeiros` | 0 | barbeiros livres. O cliente faz `down` e espera a vez; o barbeiro faz `up` quando chama o próximo |
 | `mutex` | 1 | exclusão mútua das cadeiras de espera (e do resto do estado compartilhado) |
 
-Para combinar o fim do corte entre a thread do barbeiro e a do cliente (o ponto
-delicado apontado no documento), cada barbeiro tem mais dois:
+Para combinar o corte entre a thread do barbeiro e a do cliente (o ponto
+delicado apontado no documento), cada barbeiro tem mais três:
 
 | Semáforo | Início | Papel |
 |---|---|---|
 | `sentou[i]` | 0 | o cliente avisa ao barbeiro `i` que sentou na cadeira dele |
 | `corte_feito[i]` | 0 | o barbeiro `i` avisa ao cliente que o corte acabou |
+| `saiu[i]` | 0 | o cliente confirma que saiu; só então o barbeiro `i` volta a dormir |
+
+Sem `saiu[i]`, o barbeiro faria `up(corte_feito[i])` e já chamaria o próximo:
+se o cliente anterior ainda não tivesse consumido esse `up`, o seguinte do
+mesmo barbeiro poderia consumi-lo no lugar dele.
 
 E um para a thread de entrada passar as teclas ao seu barbeiro (produtor e
 consumidor): `teclas`, começa em 0.
 
+### Paciência
+
+O cliente não espera para sempre: o `down(barbeiros)` tem prazo de 12 s
+(`cfg::PACIENCIA`; a variável de ambiente `BARBEARIA_PACIENCIA` muda o valor
+para testes). Quem desiste já fez `up(clientes)`, e essa ficha não pode
+acordar um barbeiro à toa. Por isso há o contador `esperando` (clientes
+sentados que nenhum barbeiro chamou ainda), protegido pelo `mutex`:
+
+- ao sentar, o cliente faz `++esperando` e `up(clientes)` na mesma região crítica;
+- ao acordar, o barbeiro entra no `mutex`: se `esperando == 0`, a ficha era de
+  quem desistiu e ele volta a dormir; senão faz `--esperando` e `up(barbeiros)`;
+- quando o prazo vence, o cliente entra no `mutex` e tenta `try_down(barbeiros)`.
+  Se conseguir, foi chamado no último instante e segue. Senão faz `--esperando`,
+  `try_down(clientes)` para recolher a própria ficha (se um barbeiro já a pegou,
+  ele a reconhece como sobra), levanta e vai embora, custando 5 de reputação.
+
 Ciclo de cada um (`src/dia.cpp`):
 
 ```
-barbeiro:                          cliente:
-  loop                               down(mutex)
-    down(clientes)   // dorme          se não há cadeira: up(mutex); vai embora
-    up(barbeiros)    // chama          senta; up(mutex)
-    down(sentou[i])                  up(clientes)        // acorda o barbeiro
-    corta                            down(barbeiros)     // espera a vez
-    up(corte_feito[i])               down(mutex); levanta; escolhe o barbeiro i que chamou; up(mutex)
-                                     up(sentou[i])
-                                     down(corte_feito[i])
+barbeiro:                              cliente:
+  loop                                   down(mutex)
+    down(clientes)        // dorme         se não há cadeira: up(mutex); vai embora
+    down(mutex)                            senta; ++esperando; up(clientes); up(mutex)
+    se esperando == 0:                   down(barbeiros) com prazo
+      up(mutex); continua // sobra         venceu: down(mutex); try_down(barbeiros)?
+    --esperando; up(barbeiros)                 não: --esperando; try_down(clientes);
+    up(mutex)                                       levanta; up(mutex); desiste
+    down(sentou[i])                      down(mutex); levanta; escolhe o barbeiro i
+    corta                                  que chamou; up(mutex)
+    up(corte_feito[i])                   up(sentou[i])
+    down(saiu[i])                        down(corte_feito[i])
+                                         up(saiu[i])
 ```
 
 As esperas de sincronização (`clientes`, `barbeiros`, `sentou[i]`,
-`corte_feito[i]` e `teclas`) usam `down(cancelar)` com `try_acquire_for` em
-passos de 50 ms para desistir no encerramento; além disso, o dia tem prazo de
-fechamento (`cfg::PRAZO_FECHAMENTO`: 20 s sem nenhum corte pronto depois que a
-porta fecha), evitando que o
-fim do dia trave caso o jogador pare de cortar. Já a `SecaoCritica` usa o
+`corte_feito[i]`, `saiu[i]` e `teclas`) usam `down(cancelar)` com
+`try_acquire_for` em passos de 50 ms para desistir no encerramento. Além disso,
+o dia tem prazo de fechamento (`cfg::PRAZO_FECHAMENTO`: 20 s sem nenhum corte
+pronto depois que a porta fecha), para o fim do dia não travar se o jogador
+parar de cortar. Já a `SecaoCritica` usa o
 `down()` bloqueante de `mutex`, mas apenas em trechos curtos de acesso ao estado
 em memória.
 
 ## Fim do dia
 
 A principal fecha a porta quando o tempo acaba. Os clientes que já estão lá
-dentro continuam sendo atendidos até o último sair — ou até passarem 20 s sem
+dentro continuam sendo atendidos até o último sair, ou até passarem 20 s sem
 nenhum corte pronto. Quem ficou vai embora sem pagar e sem tirar reputação; o
-mesmo vale para o Q, que encerra o dia sem atender quem estava esperando. Então a principal liga o cancelamento,
+mesmo vale para o Q, que encerra o dia sem atender quem estava esperando.
+Então a principal liga o cancelamento,
 faz `up(clientes)` uma vez por barbeiro para acordar quem está dormindo e faz
 `join` em todas antes de mostrar o placar e a loja.
 
@@ -142,6 +168,10 @@ Cada acesso à memória continua protegido; o erro mostrado é o de lógica
 
 ```
 Makefile
+MANUAL.md        manual do jogo (fonte do docs/MANUAL.pdf)
+docs/            PDF do manual, telas e diagramas
+tools/
+  manual_pdf.py  gera docs/MANUAL.pdf (instruções no topo do arquivo)
 src/
   config.hpp     números do jogo (preços, tempos, limites)
   semaforo.hpp   Semaforo (down/up) e SecaoCritica (RAII do mutex)
