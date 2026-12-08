@@ -344,6 +344,7 @@ void Tela::manual() {
         {"CONTROLES", AMARELO},
         {"  A, S, D   cortar: aperte as teclas na ordem mostrada (rápido = gorjeta)", NENHUMA},
         {"  C         contratar um barbeiro (R$ 150): cria uma thread na hora", NENHUMA},
+        {"  Tab       abrir/fechar o painel POR DENTRO (semáforos e threads)", NENHUMA},
         {"  Q         encerrar o dia e voltar ao menu", NENHUMA},
         {"", NENHUMA},
         {"THREADS", AMARELO},
