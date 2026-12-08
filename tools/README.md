@@ -63,6 +63,11 @@ Comandos aceitos por `tools/jogar.py`:
 - `expect TEXTO TIMEOUT` — espera `TEXTO` aparecer na tela (falha com código 1 se estourar).
 - `expect_any A || B TIMEOUT` — espera qualquer uma das opções aparecer na tela.
 - `expect_not TEXTO S` — verifica que `TEXTO` não aparece durante `S` segundos.
+- `expect_re REGEX TIMEOUT` — espera a expressão regular casar com a tela.
+
+O roteiro deve terminar com o jogo saindo pelo Q do menu. Se o jogo não sair sozinho em 3 s, ou sair com código diferente de 0, o teste falha (pega travamento no `join` do fim do dia).
+
+Um cenário em `ESPERADO_FALHAR` que passa aparece como "passou inesperadamente" e gera um aviso no Actions: é hora de tirá-lo da lista.
 
 Para converter manualmente um `.html` gerado em `.png`:
 ```bash
