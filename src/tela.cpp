@@ -454,6 +454,7 @@ void Tela::desenharDia(const Quadro& q) {
 
     // Cadeiras de espera
     escrever(12, 1, "CADEIRAS DE ESPERA", CINZA);
+    const double totalPac = std::chrono::duration<double>(q.paciencia).count();
     for (int k = 0; k < static_cast<int>(e.cadeiras.size()); ++k) {
         const auto& c = e.cadeiras[k].clientes;
         const int x = 1 + k * 7;
@@ -461,6 +462,22 @@ void Tela::desenharDia(const Quadro& q) {
         caixa(13, x, 3, 6, cor);
         if (c.size() == 1) escrever(14, x + 2, id2(c[0]), VERDE, A_BOLD);
         if (c.size() > 1) escrever(14, x + 1, std::to_string(c.size()) + " !!", VERMELHO, A_BOLD);
+        if (!c.empty()) {
+            const InfoCliente* alvo = nullptr;
+            for (const auto& ci : e.clientesInfo) {
+                if (ci.onde == InfoCliente::Onde::Cadeira && ci.cadeira == k) {
+                    if (!alvo || ci.prazoFim < alvo->prazoFim) alvo = &ci;
+                }
+            }
+            if (alvo) {
+                double rem = std::chrono::duration<double>(alvo->prazoFim - q.agora).count();
+                double frac = totalPac > 0.0 ? std::clamp(rem / totalPac, 0.0, 1.0) : 0.0;
+                int cheios = std::clamp(static_cast<int>(std::ceil(frac * 4.0)), 0, 4);
+                Cor corBar = frac > 0.5 ? VERDE : frac > 0.25 ? AMARELO : VERMELHO;
+                for (int j = 0; j < 4; ++j)
+                    escrever(16, x + 1 + j, j < cheios ? "■" : "□", j < cheios ? corBar : CINZA);
+            }
+        }
     }
 
     // Números do dia
