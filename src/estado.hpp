@@ -53,7 +53,9 @@ struct Estado {
 
     int atendidos = 0;
     int foramEmbora = 0;
+    int desistiram = 0;
     int sobreposicoes = 0;     // modo demonstração
+    int esperando = 0;         // clientes sentados esperando barbeiro
     int clientesAtivos = 0;    // threads de cliente vivas
     int proximoCliente = 1;
     double segundosDormindo = 0;

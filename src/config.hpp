@@ -26,6 +26,9 @@ inline constexpr double CHANCE_DUPLA = 0.35;              // dois clientes chega
 // Intervalo usado em toda espera que precisa checar se o dia acabou.
 inline constexpr auto PASSO = std::chrono::milliseconds(50);
 
+// Quanto tempo um cliente aguenta esperar na fila antes de desistir.
+inline constexpr auto PACIENCIA = std::chrono::seconds(12);
+
 // Modo demonstração: atraso entre "contar a cadeira livre" e "sentar",
 // para a condição de corrida aparecer na tela.
 inline constexpr auto ATRASO_DEMO = std::chrono::milliseconds(300);

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdlib>
 #include <random>
 #include <string>
 
@@ -30,10 +31,21 @@ std::string nomeBarbeiro(int i) {
     return i == 0 ? "você" : "barbeiro " + std::to_string(i + 1);
 }
 
+milliseconds lerPaciencia() {
+    if (const char* env = std::getenv("BARBEARIA_PACIENCIA")) {
+        char* fim = nullptr;
+        double seg = std::strtod(env, &fim);
+        if (fim != env && std::isfinite(seg) && seg > 0.0) {
+            return milliseconds(static_cast<long long>(std::llround(seg * 1000.0)));
+        }
+    }
+    return std::chrono::duration_cast<milliseconds>(cfg::PACIENCIA);
+}
+
 }  // namespace
 
 Dia::Dia(const Progresso& prog, bool demo, int duracaoSegundos, Tela& tela)
-    : tela_(tela), demo_(demo), duracao_(duracaoSegundos) {
+    : tela_(tela), demo_(demo), duracao_(duracaoSegundos), paciencia_(lerPaciencia()) {
     for (int i = 0; i < cfg::MAX_BARBEIROS; ++i) {
         sentou_[i] = std::make_unique<Semaforo>("sentou[" + std::to_string(i) + "]", 0);
         corteFeito_[i] = std::make_unique<Semaforo>("corte_feito[" + std::to_string(i) + "]", 0);
@@ -225,20 +237,33 @@ void Dia::cliente(int id) {
 
     {
         SecaoCritica s(mutex_);
+        ++est_.esperando;
+        clientes_.up();  // up não bloqueia; acorda um barbeiro, se houver algum dormindo
         registrar(eu + ": sentou, up(clientes), down(barbeiros)");
     }
-    clientes_.up();  // acorda um barbeiro, se houver algum dormindo
 
-    if (!barbeiros_.down(cancelar_)) {  // espera um barbeiro chamar
-        SecaoCritica s(mutex_);
-        levantar(cadeira, id);
-        return;
-    }
+    bool chamado = barbeiros_.down(paciencia_, cancelar_);  // espera um barbeiro chamar
 
-    // Um barbeiro fez up(barbeiros): procura qual está chamando e senta lá.
+    // Um barbeiro fez up(barbeiros) (ou o prazo venceu): resolve dentro do mutex.
     int b = -1;
     {
         SecaoCritica s(mutex_);
+        if (!chamado) {
+            if (cancelar_) {
+                levantar(cadeira, id);
+                return;
+            }
+            if (!barbeiros_.try_down()) {
+                --est_.esperando;
+                clientes_.try_down();
+                levantar(cadeira, id);
+                ++est_.desistiram;
+                est_.prog.reputacao = std::max(0, est_.prog.reputacao - cfg::PERDA_REPUTACAO);
+                est_.saidas.push_back({id, true, Relogio::now()});
+                registrar(eu + ": desistiu, foi embora");
+                return;
+            }
+        }
         levantar(cadeira, id);
         for (int i = 0; i < static_cast<int>(est_.barbeiros.size()); ++i) {
             auto& bb = est_.barbeiros[i];
@@ -291,10 +316,13 @@ void Dia::barbeiro(int i) {
 
         {
             SecaoCritica s(mutex_);
+            if (cancelar_) break;
+            if (est_.esperando == 0) continue;  // ficha de quem desistiu: volta a dormir
+            --est_.esperando;
             est_.barbeiros[i].estado = EstadoBarbeiro::Chamando;
+            barbeiros_.up();  // chama o próximo da fila dentro da mesma região crítica
             registrar(eu + ": acordou, up(barbeiros)");
         }
-        barbeiros_.up();  // chama o próximo da fila
 
         if (!sentou_[i]->down(cancelar_)) break;  // espera o cliente sentar
         {

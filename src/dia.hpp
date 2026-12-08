@@ -79,6 +79,7 @@ private:
     Tela& tela_;
     const bool demo_;
     const int duracao_;
+    const std::chrono::milliseconds paciencia_;
 
     Semaforo clientes_{"clientes", 0};
     Semaforo barbeiros_{"barbeiros", 0};
