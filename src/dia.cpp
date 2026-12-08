@@ -198,6 +198,8 @@ void Dia::cliente(int id) {
         }
     } aoSair{this};
 
+    if (cancelar_) return;
+
     const std::string eu = "cliente " + std::to_string(id);
     int cadeira;
 
@@ -215,7 +217,7 @@ void Dia::cliente(int id) {
             SecaoCritica s(mutex_);
             cadeira = cadeiraLivre();
         }
-        std::this_thread::sleep_for(cfg::ATRASO_DEMO);
+        if (!dormir(cfg::ATRASO_DEMO)) return;
         if (cadeira >= 0) {
             SecaoCritica s(mutex_);
             if (!est_.cadeiras[cadeira].clientes.empty()) {
@@ -248,11 +250,11 @@ void Dia::cliente(int id) {
     int b = -1;
     {
         SecaoCritica s(mutex_);
+        if (cancelar_) {
+            levantar(cadeira, id);
+            return;
+        }
         if (!chamado) {
-            if (cancelar_) {
-                levantar(cadeira, id);
-                return;
-            }
             if (!barbeiros_.try_down()) {
                 --est_.esperando;
                 clientes_.try_down();
@@ -324,15 +326,15 @@ void Dia::barbeiro(int i) {
             registrar(eu + ": acordou, up(barbeiros)");
         }
 
-        if (!sentou_[i]->down(cancelar_)) break;  // espera o cliente sentar
+        if (!sentou_[i]->down(cancelar_) || cancelar_) break;  // espera o cliente sentar
         {
             SecaoCritica s(mutex_);
             est_.barbeiros[i].estado = EstadoBarbeiro::Cortando;
         }
 
         auto gorjeta = jogador ? cortarComTeclas(i) : cortarSozinho(i);
-        corteFeito_[i]->up();  // libera o cliente (também no encerramento)
         if (!gorjeta) break;
+        corteFeito_[i]->up();  // libera o cliente (só quando o corte terminou)
 
         {
             SecaoCritica s(mutex_);
@@ -374,7 +376,7 @@ std::optional<int> Dia::cortarComTeclas(int i) {
     const auto t0 = Relogio::now();
     int acertos = 0;
     while (acertos < n) {
-        if (!teclas_.down(cancelar_)) return std::nullopt;
+        if (!teclas_.down(cancelar_) || cancelar_) return std::nullopt;
         SecaoCritica s(mutex_);
         if (filaTeclas_.empty()) continue;
         char k = filaTeclas_.front();
@@ -401,12 +403,13 @@ std::optional<int> Dia::cortarSozinho(int i) {
     const double total = cfg::SEGUNDOS_CORTE_CONTRATADO * uniforme(0.8, 1.2);
     const auto t0 = Relogio::now();
     while (true) {
+        if (cancelar_) return std::nullopt;
         double feito = segundosDesde(t0) / total;
         {
             SecaoCritica s(mutex_);
             est_.barbeiros[i].progresso = std::min(1.0, feito);
         }
-        if (feito >= 1.0) return 0;
+        if (feito >= 1.0) return cancelar_ ? std::nullopt : std::optional<int>(0);
         if (!dormir(100ms)) return std::nullopt;
     }
 }
