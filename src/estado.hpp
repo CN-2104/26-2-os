@@ -42,6 +42,14 @@ struct Saida {
     Relogio::time_point quando;
 };
 
+struct InfoCliente {
+    int id;
+    enum class Onde { Cadeira, Chamado, Cortando } onde;
+    Relogio::time_point prazoFim;
+    int cadeira;
+    int barbeiro;
+};
+
 // Estado compartilhado do dia. Toda leitura e escrita acontece dentro do
 // semáforo `mutex`. A thread de desenho copia este struct e desenha a cópia.
 struct Estado {
@@ -49,11 +57,14 @@ struct Estado {
     std::vector<Cadeira> cadeiras;
     std::vector<Barbeiro> barbeiros;
     std::vector<Saida> saidas;
+    std::vector<InfoCliente> clientesInfo;
     std::deque<std::string> log;
 
     int atendidos = 0;
     int foramEmbora = 0;
+    int desistiram = 0;
     int sobreposicoes = 0;     // modo demonstração
+    int esperando = 0;         // clientes sentados esperando barbeiro
     int clientesAtivos = 0;    // threads de cliente vivas
     int proximoCliente = 1;
     double segundosDormindo = 0;
