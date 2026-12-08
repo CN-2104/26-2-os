@@ -3,3 +3,6 @@ build-tsan/
 barbearia
 barbearia-tsan
 tsan.log*
+test-out/
+__pycache__/
+*.pyc
