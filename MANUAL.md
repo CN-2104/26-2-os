@@ -6,9 +6,10 @@
 - **Disciplina:** SSC0140 · Sistemas Operacionais I
 - **Professora:** Kalinka Regina Lucas Jaquie Castelo Branco
 - **Integrantes:**
-    - [nome completo] · [nº USP]
-    - [nome completo] · [nº USP]
-    - [nome completo] · [nº USP]
+    - Arthur Alexandre Santos Santana · nº USP 16818912
+    - Arthur Martins Pereira · nº USP 16855601
+    - Christyan Paniago Nantes · nº USP 15635906
+    - Giovanna Nascimento Noventa · nº USP 15637210
 - **Data:** 09/12/2026
 
 ---
@@ -187,7 +188,7 @@ A figura abaixo mostra a disposição dos elementos durante um dia em andamento:
 Cada região da tela tem um papel claro:
 
 1. **Cabeçalho (topo):** exibe o nome do jogo, o caixa, o dia atual e a reputação. Na segunda linha aparece o tempo restante para a porta fechar (ou `"porta fechada: atendendo quem ficou"` em vermelho) e, à esquerda, o aviso vermelho se o modo demonstração estiver ligado.
-2. **Porta e saídas (esquerda superior):** mostra a porta (cinza aberta, vermelha fechada). Ao lado aparecem, por 2,5 s, os clientes que acabaram de sair: `← XX corte novo` em verde ou `← XX sem cadeira` em vermelho.
+2. **Porta e saídas (esquerda superior):** mostra a porta (cinza aberta, vermelha fechada). Ao lado aparecem, por 2,5 s, os clientes que acabaram de sair: `← XX corte novo` em verde, `← XX desistiu` em amarelo (cansou de esperar) ou `← XX sem cadeira` em vermelho.
 3. **Cadeiras de barbeiro (direita superior):** mostra `VOCÊ` (em amarelo) e os contratados (`BARBEIRO 2` a `BARBEIRO 4`, em roxo). Cada cadeira exibe `zZz` quando o barbeiro dorme ou `(XX)` com o número do cliente em atendimento, o estado (`dormindo`, `chamando`, `cortando`) e o progresso (sequência `A/S/D` para você; barra `■□` para contratados).
 4. **Cadeiras de espera (esquerda inferior):** cada quadrado representa uma cadeira. Vazio indica livre; número verde indica cliente esperando; borda vermelha com `2 !!` (ou mais) indica sobreposição no modo demonstração.
 5. **Números do dia (direita inferior):** traz `atendidos`, `foram embora` (sem cadeira), `desistiram` (cansaram de esperar), `tempo dormindo` (seu tempo esperando em `clientes_.down()`), `threads vivas` (4 fixas + barbeiros + clientes ativos) e `sobreposições` (no modo demonstração).
@@ -382,7 +383,7 @@ O modo demonstração existe para mostrar visualmente o problema que o semáforo
 
 ### 6.1. O que muda no código
 
-Em `Dia::cliente()` (`src/dia.cpp`, linhas 191 a 214):
+Em `Dia::cliente()` (`src/dia.cpp`, linhas 235 a 258):
 
 - **Modo normal:** procurar uma cadeira livre (`cadeiraLivre()`) e ocupar essa cadeira (`sentar(cadeira, id)`) ficam dentro de uma **única** `SecaoCritica s(mutex_)`. Nenhum outro cliente interfere entre a checagem e a ocupação.
 - **Modo demonstração:** a checagem e a ocupação ficam em **duas** regiões críticas separadas, com uma pausa de **300 ms** (`cfg::ATRASO_DEMO`) no meio:
