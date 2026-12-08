@@ -107,15 +107,21 @@ barbeiro:                          cliente:
                                      down(corte_feito[i])
 ```
 
-Toda espera usa `try_acquire_for` em passos de 50 ms para desistir quando o dia
-acaba ou o jogador sai, então o jogo nunca fica preso num `down`.
+As esperas de sincronização (`clientes`, `barbeiros`, `sentou[i]`,
+`corte_feito[i]` e `teclas`) usam `down(cancelar)` com `try_acquire_for` em
+passos de 50 ms para desistir no encerramento; além disso, o dia tem prazo de
+fechamento (`cfg::PRAZO_FECHAMENTO`, 20 s após a porta fechar), evitando que o
+fim do dia trave caso o jogador pare de cortar. Já a `SecaoCritica` usa o
+`down()` bloqueante de `mutex`, mas apenas em trechos curtos de acesso ao estado
+em memória.
 
 ## Fim do dia
 
 A principal fecha a porta quando o tempo acaba. Os clientes que já estão lá
-dentro continuam sendo atendidos. Quando não sobra nenhum, a principal avisa
-todas as threads, faz `up(clientes)` uma vez por barbeiro para acordar quem
-está dormindo e faz `join` em todas antes de mostrar o placar.
+dentro continuam sendo atendidos até o último sair — ou até vencer o prazo de
+fechamento (20 s após fechar a porta). Então a principal liga o cancelamento,
+faz `up(clientes)` uma vez por barbeiro para acordar quem está dormindo e faz
+`join` em todas antes de mostrar o placar e a loja.
 
 ## Modo demonstração
 
