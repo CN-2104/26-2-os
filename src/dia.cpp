@@ -35,7 +35,8 @@ milliseconds lerPaciencia() {
     if (const char* env = std::getenv("BARBEARIA_PACIENCIA")) {
         char* fim = nullptr;
         double seg = std::strtod(env, &fim);
-        if (fim != env && std::isfinite(seg) && seg > 0.0) {
+        if (fim != env && *fim == '\0' && std::isfinite(seg) && seg > 0.0) {
+            seg = std::clamp(seg, 0.5, 3600.0);  // evita overflow e prazo zero
             return milliseconds(static_cast<long long>(std::llround(seg * 1000.0)));
         }
     }
@@ -276,7 +277,7 @@ void Dia::cliente(int id) {
                 clientes_.try_down();
                 levantar(cadeira, id);
                 ++est_.desistiram;
-                est_.prog.reputacao = std::max(0, est_.prog.reputacao - cfg::PERDA_REPUTACAO);
+                est_.prog.reputacao = std::max(0, est_.prog.reputacao - cfg::PERDA_DESISTENCIA);
                 est_.saidas.push_back({id, true, Relogio::now()});
                 registrar(eu + ": desistiu, foi embora");
                 return;
@@ -293,7 +294,7 @@ void Dia::cliente(int id) {
         }
         if (b >= 0) atualizarInfo(InfoCliente::Onde::Chamado, -1, b);
     }
-    if (b < 0) return;  // só acontece no encerramento
+    if (b < 0) return;  // defensivo: com a ficha em mãos sempre há um barbeiro Chamando
 
     sentou_[b]->up();  // avisa: estou na cadeira
     {
@@ -340,7 +341,10 @@ void Dia::barbeiro(int i) {
         {
             SecaoCritica s(mutex_);
             if (cancelar_) break;
-            if (est_.esperando == 0) continue;  // ficha de quem desistiu: volta a dormir
+            if (est_.esperando == 0) {  // ficha de quem desistiu: volta a dormir
+                registrar(eu + ": ficha de quem desistiu, volta a dormir");
+                continue;
+            }
             --est_.esperando;
             est_.barbeiros[i].estado = EstadoBarbeiro::Chamando;
             barbeiros_.up();  // chama o próximo da fila dentro da mesma região crítica

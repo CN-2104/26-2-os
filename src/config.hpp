@@ -17,6 +17,7 @@ inline constexpr int CUSTO_BARBEIRO = 150;
 
 inline constexpr int REPUTACAO_MAX = 100;
 inline constexpr int PERDA_REPUTACAO = 10;  // cliente que vai embora sem cadeira
+inline constexpr int PERDA_DESISTENCIA = 5; // cliente que cansou de esperar
 inline constexpr int GANHO_REPUTACAO = 2;   // cliente atendido
 
 inline constexpr int DURACAO_DIA_PADRAO = 60;            // segundos com a porta aberta
