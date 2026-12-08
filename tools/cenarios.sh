@@ -96,6 +96,16 @@ if [[ ! -x ./barbearia-tsan ]]; then
     exit 1
 fi
 
+case "$SAIDA_DIR" in
+    ""|"."|".."|"/"|*" "*|*":"*)
+        echo "erro: --saida inválida: '$SAIDA_DIR' (sem espaço, ':' ou diretórios raiz)" >&2
+        exit 1 ;;
+esac
+SAIDA_ABS="$(mkdir -p "$SAIDA_DIR" && cd "$SAIDA_DIR" && pwd)"
+if [[ "$SAIDA_ABS" == "$ROOT_DIR" || "$ROOT_DIR" == "$SAIDA_ABS"/* ]]; then
+    echo "erro: --saida não pode ser o repositório nem um diretório acima dele" >&2
+    exit 1
+fi
 rm -rf "$SAIDA_DIR"
 mkdir -p "$SAIDA_DIR"
 
@@ -154,9 +164,13 @@ rodar_cenario() {
         FALHOU_GERAL=1
         echo "  [TSAN] relatório detectado em: ${tsan_first}" >&2
         head -n 40 "${tsan_first}" >&2 || true
+    elif [[ "$rc" -eq 0 ]] && esta_na_lista "$id" "$ESPERADO_FALHAR"; then
+        status="passou inesperadamente (remova de ESPERADO_FALHAR)"
+        echo "::warning title=XPASS (${id})::o cenário ${id} passou; tire-o de ESPERADO_FALHAR"
     elif [[ "$rc" -eq 0 ]]; then
         status="ok"
-    elif esta_na_lista "$id" "$ESPERADO_FALHAR"; then
+    elif esta_na_lista "$id" "$ESPERADO_FALHAR" && grep -q "FIM DO DIA" "$stderr_log"; then
+        # Só conta como esperado se falhou do jeito conhecido (o dia não terminou).
         status="esperado-falhar"
     else
         status="falhou"
@@ -178,8 +192,10 @@ key ENTER
 expect CADEIRAS DE BARBEIRO 5
 auto 10
 png dia_cortando
+expect_re atendidos +[1-9] 3
 auto 25
 expect FIM DO DIA 5
+expect_re Clientes atendidos +[1-9] 1
 snap fim_do_dia
 png fim_do_dia
 key Q
@@ -246,7 +262,9 @@ key ENTER
 expect CADEIRAS DE BARBEIRO 5
 auto 6
 snap apos_6s
-expect FIM DO DIA 45
+# 15 s de dia + cfg::PRAZO_FECHAMENTO (20 s sem corte) cabem em 45 s.
+# Sem ninguém cortando a reputação pode zerar antes: também conta como fim.
+expect_any FIM DO DIA || BARBEARIA FECHADA 45
 snap fim_do_dia
 png fim_do_dia
 key Q
