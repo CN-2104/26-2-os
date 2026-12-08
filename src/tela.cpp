@@ -544,6 +544,7 @@ int Tela::fimDoDia(const ResultadoDia& r) {
             linha("Caixa", "R$ " + std::to_string(p.caixa), NENHUMA);
             linha("Clientes atendidos", std::to_string(r.atendidos), VERDE);
             linha("Foram embora", std::to_string(r.foramEmbora), r.foramEmbora ? VERMELHO : NENHUMA);
+            linha("Desistiram", std::to_string(r.desistiram), r.desistiram ? VERMELHO : NENHUMA);
             linha("Tempo dormindo", mmss(r.segundosDormindo), AZUL);
             linha("Reputação", std::to_string(p.reputacao), NENHUMA);
             if (r.sobreposicoes > 0)
@@ -582,6 +583,7 @@ void Tela::derrota(const ResultadoDia& r) {
             centro(10, "caixa final: R$ " + std::to_string(r.prog.caixa));
             centro(11, "atendidos hoje: " + std::to_string(r.atendidos) +
                            " · foram embora: " + std::to_string(r.foramEmbora));
+            centro(12, "desistiram: " + std::to_string(r.desistiram));
             centro(15, "[qualquer tecla] voltar ao menu", CINZA);
             refresh();
         }

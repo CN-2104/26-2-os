@@ -127,6 +127,7 @@ ResultadoDia Dia::executar() {
     r.prog = est_.prog;
     r.atendidos = est_.atendidos;
     r.foramEmbora = est_.foramEmbora;
+    r.desistiram = est_.desistiram;
     r.sobreposicoes = est_.sobreposicoes;
     r.segundosDormindo = est_.segundosDormindo;
     r.abortou = abortou_;

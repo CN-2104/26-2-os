@@ -21,6 +21,7 @@ struct ResultadoDia {
     Progresso prog;
     int atendidos = 0;
     int foramEmbora = 0;
+    int desistiram = 0;
     int sobreposicoes = 0;
     double segundosDormindo = 0;
     bool abortou = false;  // jogador apertou Q
