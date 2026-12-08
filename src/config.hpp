@@ -35,4 +35,8 @@ inline constexpr auto PACIENCIA = std::chrono::seconds(12);
 // para a condição de corrida aparecer na tela.
 inline constexpr auto ATRASO_DEMO = std::chrono::milliseconds(300);
 
+// Porta fechada e nenhum corte pronto há esse tempo: encerra o dia mesmo com
+// clientes lá dentro (quem ficou vai embora sem pagar e sem punição).
+inline constexpr auto PRAZO_FECHAMENTO = std::chrono::seconds(20);
+
 }  // namespace cfg

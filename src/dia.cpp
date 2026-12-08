@@ -85,6 +85,8 @@ ResultadoDia Dia::executar() {
     std::thread tEntrada(&Dia::entrada, this);
 
     const auto inicio = Relogio::now();
+    std::optional<Relogio::time_point> fechamento;  // último progresso após fechar
+    int atendidosNoFechamento = 0;
     bool faliu = false;
     while (!cancelar_) {
         std::this_thread::sleep_for(cfg::PASSO);
@@ -92,7 +94,14 @@ ResultadoDia Dia::executar() {
         est_.segundosRestantes = std::max(0.0, duracao_ - segundosDesde(inicio));
         if (est_.portaAberta && est_.segundosRestantes <= 0) {
             est_.portaAberta = false;
+            fechamento = Relogio::now();
+            atendidosNoFechamento = est_.atendidos;
             registrar("principal: porta fechada, atendendo quem ficou");
+        }
+        // O prazo conta tempo sem atendimento: cada corte pronto reinicia.
+        if (fechamento && est_.atendidos != atendidosNoFechamento) {
+            atendidosNoFechamento = est_.atendidos;
+            fechamento = Relogio::now();
         }
         if (est_.prog.reputacao <= 0) {
             faliu = true;
@@ -100,6 +109,11 @@ ResultadoDia Dia::executar() {
         }
         // Porta fechada e nenhum cliente lá dentro: o dia acabou.
         if (!est_.portaAberta && est_.clientesAtivos == 0) break;
+        if (fechamento && est_.clientesAtivos > 0 &&
+            Relogio::now() - *fechamento > cfg::PRAZO_FECHAMENTO) {
+            registrar("principal: 20 s sem atendimento, encerrando o dia");
+            break;
+        }
     }
 
     // Encerramento em ordem: ninguém fica preso num down, todos levam join.
@@ -130,8 +144,7 @@ ResultadoDia Dia::executar() {
     r.desistiram = est_.desistiram;
     r.sobreposicoes = est_.sobreposicoes;
     r.segundosDormindo = est_.segundosDormindo;
-    r.abortou = abortou_;
-    r.faliu = faliu;
+    r.faliu = faliu || est_.prog.reputacao <= 0;
     return r;
 }
 
@@ -149,7 +162,7 @@ void Dia::porta() {
         double fracao;
         {
             SecaoCritica s(mutex_);
-            if (!est_.portaAberta) break;
+            if (!est_.portaAberta || cancelar_) break;
             fracao = 1.0 - est_.segundosRestantes / duracao_;
         }
         // Os clientes chegam cada vez mais rápido ao longo do dia.
@@ -161,7 +174,7 @@ void Dia::porta() {
             int id;
             {
                 SecaoCritica s(mutex_);
-                if (!est_.portaAberta) break;
+                if (!est_.portaAberta || cancelar_) break;
                 id = est_.proximoCliente++;
                 ++est_.clientesAtivos;
                 registrar("porta: criou a thread do cliente " + std::to_string(id));
@@ -456,10 +469,8 @@ void Dia::entrada() {
             case 'A':
             case 'S':
             case 'D': {
-                {
-                    SecaoCritica s(mutex_);
-                    filaTeclas_.push_back(c);
-                }
+                SecaoCritica s(mutex_);
+                filaTeclas_.push_back(c);
                 teclas_.up();
                 break;
             }
@@ -470,7 +481,6 @@ void Dia::entrada() {
                 painel_.store(!painel_.load());
                 break;
             case 'Q':
-                abortou_ = true;
                 cancelar_ = true;
                 break;
             default:
@@ -485,7 +495,7 @@ void Dia::contratar() {
     int indice;
     {
         SecaoCritica s(mutex_);
-        if (!est_.portaAberta) return;
+        if (!est_.portaAberta || cancelar_) return;
         if (est_.prog.contratados >= cfg::MAX_CONTRATADOS) {
             registrar("entrada: já tem barbeiros demais");
             return;

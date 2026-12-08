@@ -41,7 +41,7 @@ precisa ter pelo menos 80x24.
 | A, S, D | jogo | cortar: apertar na ordem mostrada (rápido = gorjeta) |
 | C | jogo | contratar um barbeiro (R$ 150), cria uma thread na hora |
 | Tab | jogo | abrir/fechar o painel "Por dentro" (semáforos e threads ao vivo) |
-| Q | jogo / menu | encerrar o dia / sair |
+| Q | jogo / fim do dia / menu | encerrar o dia (vai ao placar) / voltar ao menu / sair |
 | 1, 2 | fim do dia | comprar cadeira de espera / contratar barbeiro |
 
 ## Decisões de implementação
@@ -108,15 +108,23 @@ barbeiro:                          cliente:
                                      down(corte_feito[i])
 ```
 
-Toda espera usa `try_acquire_for` em passos de 50 ms para desistir quando o dia
-acaba ou o jogador sai, então o jogo nunca fica preso num `down`.
+As esperas de sincronização (`clientes`, `barbeiros`, `sentou[i]`,
+`corte_feito[i]` e `teclas`) usam `down(cancelar)` com `try_acquire_for` em
+passos de 50 ms para desistir no encerramento; além disso, o dia tem prazo de
+fechamento (`cfg::PRAZO_FECHAMENTO`: 20 s sem nenhum corte pronto depois que a
+porta fecha), evitando que o
+fim do dia trave caso o jogador pare de cortar. Já a `SecaoCritica` usa o
+`down()` bloqueante de `mutex`, mas apenas em trechos curtos de acesso ao estado
+em memória.
 
 ## Fim do dia
 
 A principal fecha a porta quando o tempo acaba. Os clientes que já estão lá
-dentro continuam sendo atendidos. Quando não sobra nenhum, a principal avisa
-todas as threads, faz `up(clientes)` uma vez por barbeiro para acordar quem
-está dormindo e faz `join` em todas antes de mostrar o placar.
+dentro continuam sendo atendidos até o último sair — ou até passarem 20 s sem
+nenhum corte pronto. Quem ficou vai embora sem pagar e sem tirar reputação; o
+mesmo vale para o Q, que encerra o dia sem atender quem estava esperando. Então a principal liga o cancelamento,
+faz `up(clientes)` uma vez por barbeiro para acordar quem está dormindo e faz
+`join` em todas antes de mostrar o placar e a loja.
 
 ## Modo demonstração
 
