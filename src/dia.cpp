@@ -192,13 +192,27 @@ void Dia::porta() {
 void Dia::cliente(int id) {
     struct AoSair {
         Dia* d;
+        int id;
         ~AoSair() {
             SecaoCritica s(d->mutex_);
+            std::erase_if(d->est_.clientesInfo,
+                          [this](const InfoCliente& c) { return c.id == id; });
             --d->est_.clientesAtivos;
         }
-    } aoSair{this};
+    } aoSair{this, id};
 
     if (cancelar_) return;
+
+    auto atualizarInfo = [&](InfoCliente::Onde onde, int cad, int barb) {
+        for (auto& c : est_.clientesInfo) {
+            if (c.id == id) {
+                c.onde = onde;
+                c.cadeira = cad;
+                c.barbeiro = barb;
+                break;
+            }
+        }
+    };
 
     const std::string eu = "cliente " + std::to_string(id);
     int cadeira;
@@ -239,6 +253,8 @@ void Dia::cliente(int id) {
 
     {
         SecaoCritica s(mutex_);
+        est_.clientesInfo.push_back(
+            {id, InfoCliente::Onde::Cadeira, Relogio::now() + paciencia_, cadeira, -1});
         ++est_.esperando;
         clientes_.up();  // up não bloqueia; acorda um barbeiro, se houver algum dormindo
         registrar(eu + ": sentou, up(clientes), down(barbeiros)");
@@ -275,10 +291,15 @@ void Dia::cliente(int id) {
                 break;
             }
         }
+        if (b >= 0) atualizarInfo(InfoCliente::Onde::Chamado, -1, b);
     }
     if (b < 0) return;  // só acontece no encerramento
 
-    sentou_[b]->up();                             // avisa: estou na cadeira
+    sentou_[b]->up();  // avisa: estou na cadeira
+    {
+        SecaoCritica s(mutex_);
+        atualizarInfo(InfoCliente::Onde::Cortando, -1, b);
+    }
     if (!corteFeito_[b]->down(cancelar_)) return;  // espera o corte acabar
     saiu_[b]->up();                                // avisa: já saí da cadeira
 
