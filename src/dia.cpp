@@ -463,6 +463,11 @@ void Dia::entrada() {
         if (poll(&p, 1, static_cast<int>(cfg::PASSO.count())) <= 0) continue;
         char c;
         if (read(STDIN_FILENO, &c, 1) != 1) continue;
+        if (c == '\x1b') {  // setas chegam como ESC [ A/B/C/D: descarta o resto
+            char resto[8];
+            while (poll(&p, 1, 0) > 0 && read(STDIN_FILENO, resto, sizeof resto) > 0) {}
+            continue;
+        }
         c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
 
         switch (c) {
