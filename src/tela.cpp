@@ -11,6 +11,9 @@
 #include <string_view>
 #include <utility>
 
+#include <sys/ioctl.h>
+#include <unistd.h>
+
 #include "sprites.hpp"
 
 namespace {
@@ -806,6 +809,12 @@ void Tela::manual() {
 
 // Durante o dia só a thread de desenho entra aqui.
 void Tela::desenharDia(const Quadro& q) {
+    // Ninguém chama getch() no dia, então o ncurses não vê o SIGWINCH.
+    // A própria thread de desenho confere o tamanho do terminal.
+    winsize ws{};
+    if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == 0 && ws.ws_row > 0 && ws.ws_col > 0 &&
+        (ws.ws_row != LINES || ws.ws_col != COLS))
+        resizeterm(ws.ws_row, ws.ws_col);
     const auto l = layout();
     if (!prepararQuadro(l)) return;
     cabecalho(l, q);
