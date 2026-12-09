@@ -14,6 +14,7 @@ enum Cor : short {
 
 void iniciarCores();
 bool cores256();
+bool pixelArt();
 attr_t estilo(short frente, short fundo = PADRAO, attr_t extra = A_NORMAL);
 
 namespace sprites {

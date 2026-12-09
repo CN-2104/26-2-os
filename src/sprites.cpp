@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <cwchar>
 #include <span>
 #include <string_view>
 
@@ -14,7 +15,15 @@ short proximoPar;
 int limitePares;
 bool colorido;
 bool xterm;
+bool blocos;
 bool corPadrao;
+
+bool cabeEmUmaColuna(const char* glifo) {
+    wchar_t caractere{};
+    std::mbstate_t estado{};
+    const auto bytes = std::strlen(glifo);
+    return std::mbrtowc(&caractere, glifo, bytes, &estado) == bytes && ::wcwidth(caractere) == 1;
+}
 
 short corBasica(short cor) {
     switch (cor) {
@@ -45,6 +54,7 @@ short par(short frente, short fundo) {
 void iniciarCores() {
     colorido = has_colors() && start_color() == OK;
     xterm = colorido && COLORS >= 256;
+    blocos = xterm && cabeEmUmaColuna("▀") && cabeEmUmaColuna("▄") && cabeEmUmaColuna("█");
     corPadrao = colorido && use_default_colors() == OK;
     // COLOR_PAIR usa os bits de A_COLOR; ncurses 5.7 também exige short.
     limitePares = colorido ? std::min(COLOR_PAIRS - 1, PAIR_NUMBER(A_COLOR)) : 0;
@@ -53,6 +63,7 @@ void iniciarCores() {
 }
 
 bool cores256() { return xterm; }
+bool pixelArt() { return blocos; }
 
 attr_t estilo(short frente, short fundo, attr_t extra) {
     if (!colorido) return extra;
@@ -284,8 +295,8 @@ void bitmap(int y, int x, Bitmap mapa, int escala, Cor fundo, const Tintura& t =
     attrset(A_NORMAL);
 }
 
-void desenhoSimples(int y, int x, Bitmap linhas, int escala, Cor cor) {
-    attrset(estilo(cor, PADRAO, A_BOLD));
+void desenhoSimples(int y, int x, Bitmap linhas, int escala, Cor cor, Cor fundo) {
+    attrset(estilo(cor, fundo, A_BOLD));
     for (int i = 0; i < static_cast<int>(linhas.size()); ++i)
         mvaddstr(y + i * escala, x, linhas[i].data());
     attrset(A_NORMAL);
@@ -296,13 +307,13 @@ void desenhoSimples(int y, int x, Bitmap linhas, int escala, Cor cor) {
 void barbeiro(int y, int x, const Barbeiro& b, int fase, int escala, Cor fundo) {
     const bool dorme = b.estado == EstadoBarbeiro::Dormindo;
     const bool chama = b.estado == EstadoBarbeiro::Chamando;
-    if (!cores256()) {
+    if (!pixelArt()) {
         constexpr std::string_view sono[] = {"  (-.-)", "  /|__]", "   /_\\"};
         constexpr std::string_view chamado[] = {"  (o.o)/", "  /|  /", "   /\\"};
         constexpr std::string_view corte[] = {" (o.o)", " /| + (o)", " /\\   [_]"};
         desenhoSimples(y + escala, x + escala, dorme ? Bitmap(sono) :
                        chama ? Bitmap(chamado) : Bitmap(corte), escala,
-                       b.jogador ? AMARELO : ROXO);
+                       b.jogador ? AMARELO : ROXO, fundo);
         return;
     }
     Tintura t = cliente(b.cliente);
@@ -323,13 +334,13 @@ void barbeiro(int y, int x, const Barbeiro& b, int fase, int escala, Cor fundo) 
 
 void espera(int y, int x, const Cadeira& c, int escala, Cor fundo) {
     const bool conflito = c.clientes.size() > 1;
-    if (!cores256()) {
+    if (!pixelArt()) {
         constexpr std::string_view vazio[] = {"  ___", " |___|", "  | |"};
         constexpr std::string_view cheio[] = {"  (o)", " |[_]|", "  | |"};
         constexpr std::string_view dois[] = {" (o)(o)", " |[_]|", "  | |"};
         desenhoSimples(y, x, c.clientes.empty() ? Bitmap(vazio) :
                        conflito ? Bitmap(dois) : Bitmap(cheio), escala,
-                       conflito ? VERMELHO : VERDE);
+                       conflito ? VERMELHO : VERDE, fundo);
         return;
     }
     Tintura t = cliente(c.clientes.empty() ? 0 : c.clientes[0]);
@@ -342,16 +353,16 @@ void espera(int y, int x, const Cadeira& c, int escala, Cor fundo) {
 }
 
 void objeto(int y, int x, Objeto qual, int escala, Cor fundo) {
-    if (!cores256()) {
+    if (!pixelArt()) {
         constexpr std::string_view aberta[] = {"+---+", "| / |", "|/  |", "+---+"};
         constexpr std::string_view fechada[] = {"+---+", "|###|", "|##o|", "+---+"};
         constexpr std::string_view moeda[] = {" [R$]"};
         constexpr std::string_view lamina[] = {"  8<"};
         switch (qual) {
-            case Objeto::PortaAberta: desenhoSimples(y, x, aberta, escala, AMARELO); break;
-            case Objeto::PortaFechada: desenhoSimples(y, x, fechada, escala, VERMELHO); break;
-            case Objeto::Caixa: desenhoSimples(y, x, moeda, escala, AMARELO); break;
-            case Objeto::Tesoura: desenhoSimples(y, x, lamina, escala, AMARELO); break;
+            case Objeto::PortaAberta: desenhoSimples(y, x, aberta, escala, AMARELO, fundo); break;
+            case Objeto::PortaFechada: desenhoSimples(y, x, fechada, escala, VERMELHO, fundo); break;
+            case Objeto::Caixa: desenhoSimples(y, x, moeda, escala, AMARELO, fundo); break;
+            case Objeto::Tesoura: desenhoSimples(y, x, lamina, escala, AMARELO, fundo); break;
             default: break;
         }
         return;
@@ -369,16 +380,17 @@ void objeto(int y, int x, Objeto qual, int escala, Cor fundo) {
 
 void poste(int y, int x, int altura, int fase, Cor fundo) {
     constexpr std::array<short, 6> listras{167, 167, TEXTO, 73, 73, TEXTO};
-    if (!cores256()) {
+    if (!pixelArt()) {
         for (int i = 0; i < altura; ++i) {
-            attrset(estilo((i + fase) % 2 ? AZUL : VERMELHO));
+            attrset(estilo((i + fase) % 2 ? AZUL : VERMELHO, fundo));
             mvaddstr(y + i, x, (i + fase) % 2 ? "|/|" : "|\\|");
         }
     } else {
         for (int i = 0; i < altura; ++i) {
             for (int c = 0; c < 3; ++c) {
-                short a = i == 0 ? AMARELO : listras[(2 * i + c + fase) % listras.size()];
-                short b = i + 1 == altura ? AMARELO : listras[(2 * i + c + fase + 1) % listras.size()];
+                constexpr short tampa = AMARELO;
+                short a = altura >= 3 && i == 0 ? tampa : listras[(2 * i + c + fase) % listras.size()];
+                short b = altura >= 3 && i + 1 == altura ? tampa : listras[(2 * i + c + fase + 1) % listras.size()];
                 celula(y + i, x + c, a, b, fundo);
             }
         }
@@ -396,7 +408,7 @@ void titulo(int y, int centro, const char* texto, int escala, Cor fundo) {
         {14,17,17,17,17,17,14,0}, {30,17,17,30,20,18,17,0},
         {15,16,16,14,1,1,30,0},
     };
-    if (!cores256()) return;
+    if (!pixelArt()) return;
     const int avanco = 5 * escala + 1;
     int x = centro - (static_cast<int>(std::strlen(texto)) * avanco - 1) / 2;
     for (char letra : std::string_view(texto)) {

@@ -1,6 +1,7 @@
 #include "tela.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <clocale>
 #include <cmath>
@@ -111,7 +112,9 @@ bool prepararQuadro(const Layout& l) {
     attrset(A_NORMAL);
     erase();
     if (COLS < 80 || LINES < 24) {
-        mvaddstr(0, 0, "Aumente o terminal para pelo menos 80x24.");
+        const char* aviso = COLS > 40 ? "Aumente o terminal para pelo menos 80x24."
+                                     : "Terminal min. 80x24";
+        mvaddnstr(0, 0, aviso, std::max(0, COLS - 1));
         refresh();
         return false;
     }
@@ -153,16 +156,24 @@ void cabecalho(const Layout& l, const Quadro& q) {
     const Cor fundo = PINHO;
     preencher(l, {0, 0, altura, l.w}, fundo);
     sprites::poste(l.oy, l.ox + 2, altura, fase(q.agora, 150ms, 6), fundo);
-    escrever(l, y, 7, q.painel ? "BARBEARIA DO SONO · POR DENTRO" : "BARBEARIA DO SONO",
-             AMARELO, fundo, A_BOLD);
-    if (e.demo)
-        escrever(l, y + 1, 7, "MODO DEMONSTRAÇÃO · mutex dividido", VERMELHO, fundo, A_BOLD);
-
+    constexpr int inicio = 7;
+    const int fim = l.w - 2;
     const std::string caixa = "caixa R$ " + std::to_string(e.prog.caixa) +
-                              "  ·  dia " + std::to_string(e.prog.dia) +
-                              "  ·  reputação " + std::to_string(e.prog.reputacao);
-    direita(l, y, l.w - 2, caixa, TEXTO, fundo, A_BOLD);
-    direita(l, y + 1, l.w - 2,
+                              (l.amplo ? "  ·  dia " : " · dia ") + std::to_string(e.prog.dia) +
+                              (l.amplo ? "  ·  reputação " : " · reputação ") +
+                              std::to_string(e.prog.reputacao);
+    constexpr Texto titulo = "BARBEARIA DO SONO";
+    constexpr Texto painel = "BARBEARIA DO SONO · POR DENTRO";
+    const int espacoTitulo = fim - largura(caixa) - inicio - 1;
+    const bool painelAoLado = q.painel && largura(painel) <= espacoTitulo;
+    escrever(l, y, inicio, painelAoLado ? painel : titulo, AMARELO, fundo, A_BOLD, espacoTitulo);
+    if (e.demo)
+        escrever(l, y + 1, inicio, "MODO DEMONSTRAÇÃO · mutex dividido", VERMELHO, fundo, A_BOLD);
+    else if (q.painel && !painelAoLado)
+        escrever(l, y + 1, inicio, "POR DENTRO", AMARELO, fundo, A_BOLD);
+
+    direita(l, y, fim, caixa, TEXTO, fundo, A_BOLD);
+    direita(l, y + 1, fim,
             e.portaAberta ? "porta fecha em " + mmss(e.segundosRestantes)
                          : "porta fechada · atendendo quem ficou",
             e.portaAberta ? VERDE : VERMELHO, fundo);
@@ -422,19 +433,32 @@ void semaforoLinha(const Layout& l, int y, int x, const ValorSemaforo& s, Texto 
 
 void semaforosBarbeiro(const Layout& l, int y, int x, int w, int i,
                       const SemaforosBarbeiro& sb) {
+    struct Item {
+        const ValorSemaforo& sinal;
+        std::string valor = std::to_string(sinal.valor);
+        std::string fila = sinal.bloqueados ? std::to_string(sinal.bloqueados) + "↓" : "";
+
+        int colunas() const {
+            return largura(sinal.nome) + 1 + sinal.maximo + 1 + largura(valor) +
+                   (fila.empty() ? 0 : 1 + largura(fila));
+        }
+    };
+    const std::array itens{Item{sb.sentou}, Item{sb.corteFeito}, Item{sb.saiu}};
+    int restante = w - 4;
+    for (const auto& item : itens) restante -= item.colunas();
+    const int separador = std::clamp(restante / 2, 1, 5);
     escrever(l, y, x, "b" + std::to_string(i + 1), ROXO, PAINEL, A_BOLD);
     x += 4;
-    w = (w - 4) / 3;
-    for (const auto* s : {&sb.sentou, &sb.corteFeito, &sb.saiu}) {
-        escrever(l, y, x, s->nome, corSemaforo(*s), PAINEL);
-        const int pos = x + largura(s->nome) + 1;
-        fichas(l, y, pos, *s, PAINEL);
-        const std::string valor = std::to_string(s->valor);
-        escrever(l, y, pos + 2, valor, TEXTO, PAINEL);
-        if (s->bloqueados)
-            escrever(l, y, pos + 3 + largura(valor), std::to_string(s->bloqueados) + "↓",
-                     AZUL, PAINEL);
-        x += w;
+    for (const auto& item : itens) {
+        const auto& s = item.sinal;
+        escrever(l, y, x, s.nome, corSemaforo(s), PAINEL);
+        const int pos = x + largura(s.nome) + 1;
+        fichas(l, y, pos, s, PAINEL);
+        const int valor = pos + s.maximo + 1;
+        escrever(l, y, valor, item.valor, TEXTO, PAINEL);
+        if (!item.fila.empty())
+            escrever(l, y, valor + largura(item.valor) + 1, item.fila, AZUL, PAINEL);
+        x += item.colunas() + separador;
     }
 }
 
@@ -548,7 +572,7 @@ void desenharMenu(const Layout& l, bool demo) {
     moldura(l, {y, x, h, w}, MOLDURA, PAINEL);
     preencher(l, {y + 1, x + 1, cena - y - 1, w - 2}, PINHO);
     centro(l, y + 1, x, w, "BARBEARIA DO SONO", TEXTO, PINHO, A_BOLD);
-    if (cores256()) {
+    if (pixelArt()) {
         sprites::titulo(l.oy + y + 3, l.ox + coluna, "BARBEARIA", escala, PINHO);
         sprites::titulo(l.oy + y + 3 + 4 * escala, l.ox + coluna, "DO SONO", escala, PINHO);
     } else {
