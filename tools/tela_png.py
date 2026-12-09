@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import html
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -13,6 +14,8 @@ from typing import Any
 
 DEFAULT_FG = "#e6edf3"
 DEFAULT_BG = "#161b22"
+CELL_WIDTH = 9
+CELL_HEIGHT = 18
 
 ANSI_COLORS: dict[str, str] = {
     "black": "#21262d",
@@ -71,6 +74,15 @@ def cell_style(cell: Any) -> str:
     if reverse:
         fg, bg = bg, fg
 
+    # O glifo da fonte pode deixar frestas entre células. Pinte cada metade
+    # como um retângulo da grade com as cores xterm já decodificadas pelo pyte.
+    if cell.data == "▀":
+        return f"background:linear-gradient({fg} 50%,{bg} 50%)"
+    if cell.data == "▄":
+        return f"background:linear-gradient({bg} 50%,{fg} 50%)"
+    if cell.data == "█":
+        return f"background:{fg}"
+
     parts: list[str] = []
     if fg != DEFAULT_FG:
         parts.append(f"color:{fg}")
@@ -102,37 +114,16 @@ def screen_to_html(screen: Any, title: str = "Barbearia do Sono") -> str:
     for y in range(rows):
         line_buf = screen.buffer[y]
         chunks: list[str] = []
-        run_style: str | None = None
-        run_chars: list[str] = []
 
         for x in range(cols):
             cell = line_buf[x]
-            ch = cell.data if cell.data else " "
-            st = cell_style(cell)
-            if st == run_style:
-                run_chars.append(ch)
-            else:
-                if run_chars:
-                    escaped = html.escape("".join(run_chars))
-                    chunks.append(
-                        f'<span style="{run_style}">{escaped}</span>'
-                        if run_style
-                        else escaped
-                    )
-                run_style = st
-                run_chars = [ch]
+            ch = " " if cell.data in ("▀", "▄", "█") else cell.data
+            style = cell_style(cell)
+            attr = f' style="{style}"' if style else ""
+            chunks.append(f'<span{attr}>{html.escape(ch)}</span>')
+        rendered_lines.append('<div class="linha">' + "".join(chunks) + "</div>")
 
-        if run_chars:
-            escaped = html.escape("".join(run_chars))
-            chunks.append(
-                f'<span style="{run_style}">{escaped}</span>'
-                if run_style
-                else escaped
-            )
-
-        rendered_lines.append("".join(chunks))
-
-    body_pre = "\n".join(rendered_lines)
+    body = "".join(rendered_lines)
     safe_title = html.escape(title)
     return f"""<!DOCTYPE html>
 <html lang="pt-BR">
@@ -155,21 +146,22 @@ body {{
   align-items: center;
   justify-content: center;
 }}
-pre.terminal {{
+.terminal {{
   margin: 0;
   padding: 16px 20px;
   font-family: "SF Mono", "DejaVu Sans Mono", "Liberation Mono", "Menlo", "Consolas", monospace;
   font-size: 14px;
-  line-height: 17px;
+  line-height: {CELL_HEIGHT}px;
   letter-spacing: 0;
-  white-space: pre;
   font-variant-ligatures: none;
   color: {DEFAULT_FG};
   background: {DEFAULT_BG};
 }}
+.linha {{ display: flex; height: {CELL_HEIGHT}px; }}
+.linha span {{ flex: 0 0 {CELL_WIDTH}px; text-align: center; white-space: pre; }}
 </style>
 </head>
-<body><pre class="terminal">{body_pre}</pre></body>
+<body><div class="terminal" data-cols="{cols}" data-rows="{rows}">{body}</div></body>
 </html>
 """
 
@@ -192,16 +184,18 @@ def render_html_to_png(
     html_path: Path,
     png_path: Path,
     chrome_path: str | None = None,
-    cols: int = 80,
-    rows: int = 24,
+    cols: int | None = None,
+    rows: int | None = None,
 ) -> Path | None:
     chrome = chrome_path or find_chrome()
     if not chrome:
         return None
 
-    # 14px monospace (~8.5px/col) + 40px padding horizontal; 17px/linha + 32px padding vertical.
-    width = max(320, int(cols * 8.6 + 44))
-    height = max(200, int(rows * 17 + 36))
+    if cols is None or rows is None:
+        grade = re.search(r'data-cols="(\d+)" data-rows="(\d+)"', html_path.read_text())
+        cols, rows = (int(grade[1]), int(grade[2])) if grade else (80, 24)
+    width = max(320, cols * CELL_WIDTH + 44)
+    height = max(200, rows * CELL_HEIGHT + 36)
 
     cmd = [
         chrome,

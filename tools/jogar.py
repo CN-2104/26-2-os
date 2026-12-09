@@ -182,7 +182,7 @@ class Driver:
 
         loc = choose_utf8_locale()
         env = os.environ.copy()
-        env["TERM"] = "xterm-256color"
+        env["TERM"] = os.environ.get("JOGAR_TERM", "xterm-256color")
         env["LANG"] = loc
         env["LC_ALL"] = loc
         env["NCURSES_NO_UTF8_ACS"] = "1"
@@ -253,19 +253,11 @@ class Driver:
         )
 
     def next_cut_key(self) -> str | None:
-        if "cortando" not in self.screen.display[8][32:44]:
-            return None
-        row = self.screen.buffer[9]
-        # A próxima tecla a apertar aparece sublinhada (A_UNDERLINE) em src/tela.cpp.
-        for x in range(32, 44):
-            cell = row[x]
-            if cell.data in "ASD" and cell.underscore:
-                return cell.data.lower()
-        # Fallback: primeira tecla ainda não confirmada (sem A_REVERSE).
-        for x in range(32, 44):
-            cell = row[x]
-            if cell.data in "ASD" and not cell.reverse:
-                return cell.data.lower()
+        # Só a próxima tecla do corte é sublinhada, inclusive no painel Tab.
+        for row in self.screen.buffer.values():
+            for cell in row.values():
+                if cell.data in ("A", "S", "D") and cell.underscore and not cell.reverse:
+                    return cell.data.lower()
         return None
 
     def auto_cut(self, duration: float) -> None:
