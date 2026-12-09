@@ -295,7 +295,7 @@ void barbeiroNaCena(const Layout& l, int y, int x, const Barbeiro& b, int escala
         escrever(l, y + (sono == 0), x + 8 * escala + sono, sono == 1 ? "Zz" : "zZ",
                  AZUL, fundo, A_BOLD);
     } else if (b.estado == EstadoBarbeiro::Chamando && pixelArt()) {
-        escrever(l, y, x + 11 * escala + 1, "!", AMARELO, fundo, A_BOLD);
+        escrever(l, y, x + 12 * escala + 1, "!", AMARELO, fundo, A_BOLD);
     }
 }
 
@@ -309,7 +309,8 @@ void desenharCorte(const Layout& l, const Quadro& q) {
 
     const int status = a.y + a.h - 3;
     const int base = status - (l.amplo ? (a.h >= 20 ? 2 : 1) : 0);
-    const bool cabeDobro = a.w / n >= 2 * sprites::LARG_BARBEIRO + 2 &&
+    // O desenho já tem margem transparente: basta a largura dele.
+    const bool cabeDobro = a.w / n >= 2 * sprites::LARG_BARBEIRO &&
                            base - a.y >= 2 * sprites::ALT_BARBEIRO + 2;
     const int escala = l.amplo && cabeDobro ? 2 : 1;
     const int ySprite = base - sprites::ALT_BARBEIRO * escala;
@@ -337,22 +338,32 @@ void desenharCorte(const Layout& l, const Quadro& q) {
 
         if (pixelArt()) {
             const int folga = (w - larguraSprite) / 2;
-            const int distancia = std::clamp(folga / 4, 2, 8);
+            // Espaço entre o barbeiro e o móvel: encolhe até 1 coluna se faltar lugar.
+            auto distancia = [&](int largura) {
+                return std::min(std::clamp(folga / 4, 2, 8), folga - largura - 1);
+            };
             const int espelho = sprites::largura(Objeto::Espelho) * escala;
             const int balcao = sprites::largura(Objeto::Balcao) * escala;
             const int planta = sprites::largura(Objeto::Planta) * escala;
             const int alturaObjeto = sprites::ALT_OBJETO * escala;
             const int paredeLivre = ySprite - nome - 1;
-            if (folga >= espelho + distancia + 1)
-                objeto(l, nome + 1 + paredeLivre / 2, xSprite - espelho - distancia,
+            const int chao = base - alturaObjeto;
+            if (const int d = distancia(espelho); d >= 1) {
+                const int xEspelho = xSprite - espelho - d;
+                objeto(l, nome + 1 + paredeLivre / 2, xEspelho,
                        Objeto::Espelho, escala, parede);
-            else if (paredeLivre > alturaObjeto)
-                objeto(l, nome + 1, x + (w - espelho) / 2, Objeto::Espelho, escala, parede);
-            const int lado = xSprite + larguraSprite + distancia;
-            if (folga >= balcao + distancia + 1)
-                objeto(l, base - alturaObjeto, lado, Objeto::Balcao, escala, parede);
-            else if (folga >= planta + distancia + 1)
-                objeto(l, base - alturaObjeto, lado, Objeto::Planta, escala, parede);
+                // Sobrando lugar, uma planta no chão do outro lado do espelho.
+                if (xEspelho - d - planta > x)
+                    objeto(l, chao, xEspelho - d - planta, Objeto::Planta, escala, parede);
+            } else if (paredeLivre > alturaObjeto) {
+                objeto(l, nome + 1 + (paredeLivre - alturaObjeto) / 2, x + (w - espelho) / 2,
+                       Objeto::Espelho, escala, parede);
+            }
+            const int lado = xSprite + larguraSprite;
+            if (const int d = distancia(balcao); d >= 1)
+                objeto(l, chao, lado + d, Objeto::Balcao, escala, parede);
+            else if (const int dp = distancia(planta); dp >= 1)
+                objeto(l, chao, lado + dp, Objeto::Planta, escala, parede);
         }
 
         barbeiroNaCena(l, ySprite, xSprite, b, escala, parede, q.agora);
@@ -690,7 +701,7 @@ void desenharMenu(const Layout& l, bool demo) {
     preencher(l, {parede, xCena, piso - parede, larguraCena}, PISO);
     preencher(l, {piso, xCena, 1, larguraCena}, PAREDE);
     riscar(l, piso, xCena, larguraCena, MADEIRA, PAREDE);
-    objeto(l, std::max(parede, cena - escala), coluna - 24 * escala, Objeto::Espelho, escala, PISO);
+    objeto(l, std::max(parede + 1, cena - escala), coluna - 24 * escala, Objeto::Espelho, escala, PISO);
     objeto(l, piso - alturaObjeto, coluna - 16 * escala, Objeto::Planta, escala, PISO);
     objeto(l, piso - alturaObjeto, coluna + 12 * escala, Objeto::Balcao, escala, PISO);
     Barbeiro b;
@@ -836,7 +847,8 @@ int Tela::fimDoDia(const ResultadoDia& r) {
             objeto(l, comeco + 2, x + w / 4 - 5 * escala, Objeto::Caixa, escala, PAINEL);
             objeto(l, comeco + 2, meio + w / 4 - 5 * escala, Objeto::Tesoura, escala, PAINEL);
 
-            const int texto = comeco + 2 + sprites::ALT_OBJETO * escala;
+            // Uma linha livre entre os ícones e o texto.
+            const int texto = comeco + 3 + sprites::ALT_OBJETO * escala;
             int linha = texto;
             auto dado = [&](Texto rotulo, const std::string& valor, Cor cor) {
                 escrever(l, linha++, x + recuo + 1, rotulo, CINZA, PAINEL);
@@ -860,7 +872,7 @@ int Tela::fimDoDia(const ResultadoDia& r) {
             item(texto, "[1] cadeira de espera nova", cfg::CUSTO_CADEIRA, p.cadeiras, cfg::MAX_CADEIRAS);
             item(texto + 3, "[2] contratar barbeiro", cfg::CUSTO_BARBEIRO, p.contratados,
                  cfg::MAX_CONTRATADOS);
-            const int rodape = y + h - 3;
+            const int rodape = y + h - (l.amplo ? 3 : 2);
             riscar(l, rodape - 1, x + recuo, w - 2 * recuo, MOLDURA, PAINEL);
             centro(l, rodape, x, w, "[Enter] próximo dia  ·  [Q] voltar ao menu", VERDE, PAINEL, A_BOLD);
             attrset(A_NORMAL);
