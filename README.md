@@ -58,8 +58,8 @@ Seguimos as sugestões do documento de opções do grupo:
 | Compilação | Makefile |
 | Modo demonstração | sim, desliga a proteção do mutex nas cadeiras |
 
-Usamos `std::thread` com `join()` explícito em vez de `std::jthread` porque o
-libc++ do macOS ainda trata `jthread` como experimental.
+Usamos `std::thread` com `join()` explícito em vez de `std::jthread` para que
+a ordem de encerramento das threads fique visível no código.
 
 ## Threads
 
@@ -163,6 +163,12 @@ aparece quando o barbeiro está ocupado e a fila está formada.
 
 Cada acesso à memória continua protegido; o erro mostrado é o de lógica
 (check-then-act), sem comportamento indefinido no programa.
+
+## Manual
+
+O manual do jogo está em `docs/MANUAL.pdf` (e em texto no `MANUAL.md`). O PDF
+sai de `docs/manual/manual.tex` com `make manual`, que precisa de `pdflatex` e
+`latexmk` (TeX Live ou MacTeX); a classe USPSC já vem em `docs/manual/`.
 
 ## Estrutura
 

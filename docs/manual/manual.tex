@@ -8,7 +8,7 @@
   a4paper,
   chapter=TITLE,
   section=TITLE,
-  sumario=tradicional
+  sumario=abnt-6027-2012
 ]{USPSC-classe/USPSC}
 
 \usepackage[T1]{fontenc}
@@ -55,7 +55,7 @@
 
 % Código no meio do texto: monoespaçado e com quebra em ::, _, (, . e /.
 \DeclareUrlCommand\code{\urlstyle{tt}}
-\renewcommand{\UrlBreaks}{\do\.\do\_\do\:\do\(\do\)\do\/\do\-\do\,\do\>}
+\renewcommand{\UrlBreaks}{\do\.\do\_\do\:\do\(\do\)\do\/\do\,\do\>}
 
 % Blocos de código.
 \definecolor{fundocodigo}{gray}{0.95}
@@ -83,14 +83,17 @@
     {ó}{{\'o}}1 {ô}{{\^o}}1 {õ}{{\~o}}1 {ú}{{\'u}}1
     {ç}{{\c{c}}}1 {Á}{{\'A}}1 {É}{{\'E}}1 {Ç}{{\c{C}}}1
 }
+\renewcommand{\lstlistingname}{Código}
+\AtBeginDocument{\counterwithout{lstlisting}{chapter}\renewcommand{\thelstlisting}{\arabic{lstlisting}}}
+\newcommand{\fontecodigo}[1]{\par\vspace{-0.3\baselineskip}{\centering\footnotesize Fonte: #1\par}\vspace{0.6\baselineskip}}
 \lstdefinestyle{terminal}{language=bash, morekeywords={sudo,make,apt,dnf,pkg-config,setarch}}
-\lstdefinestyle{cpp}{language=C++, keywordstyle=\bfseries, morekeywords={SecaoCritica}}
-\lstdefinestyle{pseudo}{basicstyle=\ttfamily\scriptsize\SingleSpacing, language={}}
+\lstdefinestyle{cpp}{language=C++, keywordstyle=\bfseries, morekeywords={SecaoCritica}, basicstyle=\ttfamily\scriptsize\SingleSpacing}
+\lstdefinestyle{pseudo}{basicstyle=\ttfamily\scriptsize\SingleSpacing, language={}, columns=fixed, basewidth=0.5em}
 
 % Tabelas: corpo menor, espaçamento simples, colunas de texto alinhadas à esquerda.
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\tabelaestilo}{\SingleSpacing\small\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.25}}
-\newcommand{\fontetabela}[2]{\multicolumn{#1}{@{}l@{}}{\footnotesize Fonte: #2}}
+\newcommand{\fontetabela}[2]{\multicolumn{#1}{@{}c@{}}{\rule{0pt}{2.6ex}\footnotesize Fonte: #2}}
 
 % Nota em destaque, com fio à esquerda (mesmo desenho da classe das resenhas).
 \newenvironment{destaque}{%
@@ -159,8 +162,8 @@
   \vspace*{0.3cm}
   Manual do jogo\par
   \vspace*{2cm}
-  \hspace{.45\textwidth}%
-  \begin{minipage}{.55\textwidth}\SingleSpacing\small
+  \hspace{.5\textwidth}%
+  \begin{minipage}{.5\textwidth}\SingleSpacing\small
     Manual apresentado à disciplina SSC0140 -- Sistemas Operacionais~I,
     do Instituto de Ciências Matemáticas e de Computação da Universidade
     de São Paulo, como parte do trabalho prático de confecção de um jogo
@@ -204,23 +207,23 @@ O jogo tem Linux como plataforma oficial, funciona nativamente no macOS e roda n
 \end{itemize}
 
 \begin{destaque}
-\textbf{Nota sobre bibliotecas:} o enunciado pede que todas as bibliotecas necessárias sejam fornecidas com o trabalho. O projeto não usa nenhuma biblioteca externa de terceiros. A única dependência além da biblioteca padrão do C++20 é a \textbf{ncurses}, que já vem nos repositórios oficiais do Linux e pré-instalada no macOS.
+\textbf{Nota sobre bibliotecas:} o enunciado pede que todas as bibliotecas necessárias sejam fornecidas com o trabalho. Além da biblioteca padrão do C++20, o jogo depende só da \textbf{ncurses}, que é uma biblioteca do sistema operacional e não vai junto no pacote. No macOS ela já vem instalada; no Linux e no WSL ela é instalada pelo gerenciador de pacotes com os comandos da Seção~\ref{sec:pacotes}. O \code{Makefile} liga com \code{-lncurses} no macOS e com \code{-lncursesw} no Linux.
 \end{destaque}
 
-\section{Pacotes por sistema operacional}
+\section{Pacotes por sistema operacional}\label{sec:pacotes}
 
-\textbf{Ubuntu, Debian e Windows (WSL):}
+\noindent\textbf{Ubuntu, Debian e Windows (WSL):}
 \begin{lstlisting}[style=terminal]
 sudo apt update
 sudo apt install build-essential libncurses-dev pkg-config
 \end{lstlisting}
 
-\textbf{Fedora:}
+\noindent\textbf{Fedora:}
 \begin{lstlisting}[style=terminal]
 sudo dnf install gcc-c++ make ncurses-devel
 \end{lstlisting}
 
-\textbf{macOS:}
+\noindent\textbf{macOS:}
 \begin{lstlisting}[style=terminal]
 xcode-select --install
 \end{lstlisting}
@@ -280,6 +283,7 @@ O jogo desenha em uma área centralizada de \textbf{80 colunas por 24 linhas} (\
 
 O terminal também precisa estar em \textbf{UTF-8} (\code{std::setlocale(LC_ALL, "")} em \code{Tela::Tela()}), para exibir acentos, setas ($\leftarrow$), bordas das caixas e os marcadores $\blacksquare$ e $\square$ da faixa de semáforos.
 
+\needspace{8\baselineskip}
 \section{Verificação de corridas de memória (opcional)}
 
 Para compilar com ThreadSanitizer durante testes:
@@ -319,7 +323,7 @@ Todos os parâmetros ficam centralizados em \code{src/config.hpp}, e o estado in
   \bottomrule
   \endfoot
   \bottomrule
-  \fontetabela{3}{elaborada pelos autores a partir de \code{src/config.hpp}.}
+  \fontetabela{3}{elaborada pelos autores a partir de \code{src/config.hpp} e \code{src/estado.hpp}.}
   \endlastfoot
   Caixa inicial & R\$ 0 & \code{Progresso}\\
   Cadeiras de espera iniciais & 3 & \code{cfg::CADEIRAS_INICIAIS}\\
@@ -359,15 +363,15 @@ Todos os parâmetros ficam centralizados em \code{src/config.hpp}, e o estado in
 \subsection{Fim do dia, loja e derrota}
 
 \begin{itemize}
-  \item Quando o relógio chega a 0:00, a porta fecha e não entram novos clientes. Quem já está lá dentro continua sendo atendido.
-  \item \textbf{Prazo de fechamento:} com a porta fechada, se passam 20~s sem nenhum corte pronto (\code{cfg::PRAZO_FECHAMENTO}), a principal encerra o dia. Quem ainda estava lá dentro vai embora sem pagar e sem contar no placar. Cada corte pronto reinicia a contagem.
-  \item \textbf{Derrota:} se a reputação chegar a \textbf{0} em qualquer momento, a barbearia fecha na hora (``BARBEARIA FECHADA'') e a partida termina.
+  \item Quando o tempo do dia acaba (o relógio mostra 0:00), a porta fecha e não entram novos clientes. Quem já está lá dentro continua sendo atendido.
+  \item \textbf{Prazo de fechamento:} com a porta fechada, se passam 20~s sem nenhum corte pronto (\code{cfg::PRAZO_FECHAMENTO}), a principal encerra o dia. Quem ainda esperava ou estava no meio de um corte vai embora sem pagar e sem contar no placar. Cada corte pronto reinicia a contagem.
+  \item \textbf{Derrota:} se a reputação chegar a \textbf{0}, a principal percebe na verificação seguinte (a cada 50~ms), a barbearia fecha (``BARBEARIA FECHADA'') e a partida termina.
   \item \textbf{Loja entre dias:} ao concluir o dia com reputação positiva, aparece o placar (``FIM DO DIA N'') e a loja. Nela você pode gastar o caixa comprando cadeiras de espera (\code{[1]}, R\$~100, até 6) ou contratando barbeiros (\code{[2]}, R\$~150, até 3). Você também pode contratar durante o expediente com \code{C}, desde que a porta ainda esteja aberta e haja caixa suficiente.
 \end{itemize}
 
 \section{Leitura da tela}
 
-A Figura~\ref{fig:tela} mostra a disposição dos elementos durante um dia em andamento.
+A Figura~\ref{fig:tela} mostra a disposição dos elementos durante um dia em andamento. Ela é um esquema do leiaute base; as barras de paciência e o painel da tecla \code{Tab} aparecem nas Figuras~\ref{fig:paciencia} e~\ref{fig:painel}.
 
 \begin{figure}[htbp]
   \centering
@@ -417,7 +421,7 @@ A Tabela~\ref{tab:controles} lista as teclas de cada tela.
   \code{A}, \code{S}, \code{D} & Durante o dia & Avança o corte do cliente na sua cadeira, na ordem exibida.\\
   \code{C} & Durante o dia & Contrata um barbeiro por R\$~150 (com porta aberta), criando uma \textit{thread} na hora.\\
   \code{Tab} & Durante o dia & Abre e fecha o painel ``POR DENTRO'' com todos os semáforos e \textit{threads} ao vivo.\\
-  \code{Q} & Durante o dia & Encerra o dia e vai ao placar e à loja, mantendo caixa, cadeiras e barbeiros. Quem estava esperando vai embora sem punição.\\
+  \code{Q} & Durante o dia & Encerra o dia e vai ao placar; se a reputação ainda for positiva, segue para a loja, mantendo caixa, cadeiras e barbeiros. Quem estava esperando vai embora sem punição.\\
   \midrule
   \code{1} & Fim do dia (loja) & Compra uma cadeira de espera nova (R\$~100, até 6).\\
   \code{2} & Fim do dia (loja) & Contrata um barbeiro (R\$~150, até 3).\\
@@ -432,7 +436,7 @@ Ligando o modo demonstração (\code{./barbearia --demo}, \code{make demo} ou te
 % ================================================================= 4
 \chapter{\textit{Threads} do jogo}
 
-O jogo usa \textbf{7 tipos de \textit{thread}} (\code{std::thread} com \code{join()} explícito, pois a biblioteca padrão \code{libc++} do macOS ainda trata \code{std::jthread} como experimental). No menu e na loja existe apenas a \textit{thread} principal; as demais nascem durante o dia (porta, entrada, desenho e os barbeiros no início; clientes e contratados ao longo do dia) e terminam antes do placar.
+O jogo usa \textbf{7 tipos de \textit{thread}} (\code{std::thread} com \code{join()} explícito, para que a ordem de encerramento fique visível no código). No menu e na loja existe apenas a \textit{thread} principal; as demais nascem durante o dia (porta, entrada, desenho e os barbeiros no início; clientes e contratados ao longo do dia) e terminam antes do placar.
 
 \section{Visão geral}
 
@@ -480,7 +484,7 @@ A Tabela~\ref{tab:threads} resume onde cada \textit{thread} nasce e onde é reco
 \subsection{Porta}
 \begin{ficha}
   \item[Quantas:] 1 por dia.
-  \item[Onde nasce:] \code{Dia::executar()} (\code{src/dia.cpp}, \code{std::thread tPorta(&Dia::porta, this)}).
+  \item[Onde nasce:] em \code{Dia::executar()} (\code{src/dia.cpp}), que cria a \textit{thread} \code{tPorta} com \code{std::thread} executando \code{Dia::porta}.
   \item[O que faz:] em \code{Dia::porta()}, calcula o intervalo entre chegadas (mais rápido a cada dia e ao longo do expediente), dorme em passos de 50~ms (\code{Dia::dormir()}), sorteia 1 ou 2 clientes (35\% de dupla), cria uma \textit{thread} para cada cliente em \code{threadsClientes_} e faz \code{join} periódico nas \textit{threads} de clientes que já marcaram \code{terminou = true}.
   \item[Onde termina (\code{join}):] ao fechar a porta ou cancelar, faz \code{join} em todos os clientes ainda presentes em \code{threadsClientes_} (fim de \code{Dia::porta()}). Em seguida, a principal faz \code{tPorta.join()} em \code{Dia::executar()}.
   \item[Por que precisa ser uma \textit{thread}:] a chegada de clientes tem ritmo próprio e aleatório. Dormir entre chegadas em uma \textit{thread} separada evita travar o relógio da principal, a captura de teclas, o redesenho ou os cortes.
@@ -490,16 +494,16 @@ A Tabela~\ref{tab:threads} resume onde cada \textit{thread} nasce e onde é reco
 \begin{ficha}
   \item[Quantas:] uma por cliente que chega à barbearia (várias vivas ao mesmo tempo).
   \item[Onde nasce:] \code{Dia::porta()} (\code{src/dia.cpp}), dentro de uma \textit{lambda} que executa \code{Dia::cliente(id)} e marca \code{tc.terminou = true} ao sair.
-  \item[O que faz:] entra em \code{mutex_} para procurar cadeira livre (ou em duas regiões no modo demonstração). Sem vaga, desconta reputação, registra saída irritada e termina. Com vaga, senta, faz \code{clientes_.up()}, bloqueia em \code{barbeiros_.down(cancelar_)}, levanta da fila, encontra o barbeiro em estado \code{Chamando}, registra seu \code{id} nele, faz \code{sentou_[b]->up()} e bloqueia em \code{corteFeito_[b]->down(cancelar_)}. Ao sair (por qualquer caminho), o objeto local \code{AoSair} decrementa \code{clientesAtivos} sob \code{mutex_}.
+  \item[O que faz:] entra em \code{mutex_} para procurar cadeira livre (ou em duas regiões no modo demonstração). Sem vaga, desconta reputação, registra saída irritada e termina. Com vaga, senta e, dentro do \code{mutex_}, faz \code{++esperando} e \code{clientes_.up()}. Depois espera um barbeiro em \code{barbeiros_.down(paciencia_, cancelar_)}, com prazo total de 12~s. Se o prazo vence, tenta \code{barbeiros_.try_down()} dentro do \code{mutex_}: se conseguir, foi chamado no último instante; se não, faz \code{--esperando}, devolve a ficha com \code{clientes_.try_down()} e desiste. Chamado, levanta da fila, encontra o barbeiro em estado \code{Chamando}, registra seu \code{id} nele, faz \code{sentou_[b]->up()}, bloqueia em \code{corteFeito_[b]->down(cancelar_)} e, ao sair da cadeira, faz \code{saiu_[b]->up()}. Ao sair (por qualquer caminho), o objeto local \code{AoSair} decrementa \code{clientesAtivos} sob \code{mutex_}.
   \item[Onde termina (\code{join}):] recolhida pela \textit{thread} porta em \code{Dia::porta()}, tanto durante o dia (quando \code{terminou} fica verdadeiro) quanto no laço final de \code{Dia::porta()}.
-  \item[Por que precisa ser uma \textit{thread}:] cada cliente tem ciclo de vida independente e precisa bloquear em semáforos próprios (\code{barbeiros_} e \code{corteFeito_[b]}) enquanto outros clientes chegam, sentam ou vão embora simultaneamente.
+  \item[Por que precisa ser uma \textit{thread}:] cada cliente tem ciclo de vida independente e precisa bloquear em semáforos próprios (\code{barbeiros_}, \code{corteFeito_[b]}) enquanto outros clientes chegam, sentam ou vão embora simultaneamente.
 \end{ficha}
 
 \subsection{Barbeiro (você)}
 \begin{ficha}
   \item[Quantas:] 1 por dia (índice \code{0}, \code{jogador = true}).
   \item[Onde nasce:] \code{Dia::executar()} chama \code{Dia::iniciarBarbeiro(0)} (\code{src/dia.cpp}), adicionando a \textit{thread} em \code{threadsBarbeiros_} com \code{Dia::barbeiro(0)}.
-  \item[O que faz:] entra em \code{Dormindo}, bloqueia em \code{clientes_.down(cancelar_)} medindo \code{segundosDormindo}, passa para \code{Chamando}, faz \code{barbeiros_.up()}, espera \code{sentou_[0]->down(cancelar_)}, muda para \code{Cortando}, executa \code{Dia::cortarComTeclas(0)} (bloqueando em \code{teclas_.down(cancelar_)}), libera o cliente com \code{corteFeito_[0]->up()} e credita pagamento, gorjeta e reputação.
+  \item[O que faz:] entra em \code{Dormindo} e bloqueia em \code{clientes_.down(cancelar_)} medindo \code{segundosDormindo}. Ao acordar, entra no \code{mutex_}: se \code{esperando == 0}, a ficha era de quem desistiu e ele volta a dormir; senão, faz \code{--esperando}, passa para \code{Chamando} e faz \code{barbeiros_.up()} na mesma região crítica. Espera \code{sentou_[0]->down(cancelar_)}, muda para \code{Cortando}, executa \code{Dia::cortarComTeclas(0)} (bloqueando em \code{teclas_.down(cancelar_)}), libera o cliente com \code{corteFeito_[0]->up()}, credita pagamento, gorjeta e reputação e espera \code{saiu_[0]->down(cancelar_)} antes de voltar a dormir.
   \item[Onde termina (\code{join}):] a principal acorda o barbeiro com \code{clientes_.up()} após ligar \code{cancelar_} e executa \code{t.join()} em \code{threadsBarbeiros_} (\code{Dia::executar()}).
   \item[Por que precisa ser uma \textit{thread}:] precisa bloquear realmente em \code{clientes_.down()} quando não há fila e em \code{teclas_.down()} durante o corte, sem impedir que clientes cheguem, contratados trabalhem ou a tela seja atualizada.
 \end{ficha}
@@ -513,11 +517,12 @@ A Tabela~\ref{tab:threads} resume onde cada \textit{thread} nasce e onde é reco
   \item[Por que precisa ser uma \textit{thread}:] cada contratado atende um cliente em paralelo com você e com os outros barbeiros, dormindo em \code{clientes_.down()} por conta própria quando a espera esvazia. Também exercita a criação dinâmica de \textit{threads} no meio da partida.
 \end{ficha}
 
+\needspace{6\baselineskip}
 \subsection{Entrada}
 \begin{ficha}
   \item[Quantas:] 1 por dia.
   \item[Onde nasce:] \code{Dia::executar()} (\code{src/dia.cpp}, \code{std::thread tEntrada(&Dia::entrada, this)}).
-  \item[O que faz:] em \code{Dia::entrada()}, lê teclas diretamente de \code{STDIN_FILENO} usando \code{poll()} (\textit{timeout} de 50~ms) e \code{read()}, sem tocar no ncurses. Enfileira \code{A}, \code{S} e \code{D} em \code{filaTeclas_} e chama \code{teclas_.up()} na mesma região crítica (sob \code{mutex_}). Com \code{C}, chama \code{Dia::contratar()}. Com \code{Q}, liga \code{cancelar_}, o que encerra só o dia.
+  \item[O que faz:] em \code{Dia::entrada()}, lê teclas diretamente de \code{STDIN_FILENO} usando \code{poll()} (\mbox{\textit{timeout}} de 50~ms) e \code{read()}, sem tocar no ncurses. Enfileira \code{A}, \code{S} e \code{D} em \code{filaTeclas_} e chama \code{teclas_.up()} na mesma região crítica (sob \code{mutex_}). Com \code{C}, chama \code{Dia::contratar()}. Com \code{Tab}, alterna o painel ``POR DENTRO''. Com \code{Q}, liga \code{cancelar_}, o que encerra só o dia.
   \item[Onde termina (\code{join}):] é a primeira \textit{thread} a receber \code{join} em \code{Dia::executar()} (\code{tEntrada.join()}), logo após \code{pararEntrada_ = true}. Essa ordem garante que nenhuma contratação nova altere \code{threadsBarbeiros_} durante o encerramento.
   \item[Por que precisa ser uma \textit{thread}:] o teclado precisa responder a qualquer instante (mesmo para cancelar com \code{Q} ou contratar com \code{C}), sem bloquear o desenho nem depender do ritmo dos cortes. Ler direto do terminal também evita usar \code{getch()} do ncurses fora da \textit{thread} de desenho.
 \end{ficha}
@@ -534,16 +539,16 @@ A Tabela~\ref{tab:threads} resume onde cada \textit{thread} nasce e onde é reco
 % ================================================================= 5
 \chapter{Semáforos e sincronização}
 
-A Figura~\ref{fig:mapa} resume quais \textit{threads} interagem com cada semáforo.
+A Figura~\ref{fig:mapa} resume quais \textit{threads} interagem com cada semáforo na versão atual do jogo.
 
 \begin{figure}[htbp]
   \centering
   \caption{Mapa de \textit{threads} e semáforos}\label{fig:mapa}
-  \includegraphics[width=0.92\textwidth]{fig/por-dentro-hoje}
+  \includegraphics[width=0.92\textwidth]{fig/por-dentro-pacote-b}
   \fonte{elaborada pelos autores.}
 \end{figure}
 
-\section{Por que \NoCaseChange{\texttt{std::counting\_semaphore}} e a classe \NoCaseChange{\texttt{Semaforo}}}
+\section{\texorpdfstring{Por que \NoCaseChange{\texttt{std::counting\_semaphore}} e a classe \NoCaseChange{\texttt{Semaforo}}}{Por que std::counting\_semaphore e a classe Semaforo}}
 
 O jogo implementa semáforos usando \code{std::counting_semaphore<>} do C++20, encapsulado na classe \code{Semaforo} em \code{src/semaforo.hpp}.
 
@@ -559,7 +564,7 @@ O jogo implementa semáforos usando \code{std::counting_semaphore<>} do C++20, e
 A Tabela~\ref{tab:semaforos} indica, para cada primitiva, quem faz \code{down} e quem faz \code{up}. Todas as funções citadas ficam em \code{src/dia.cpp}.
 
 {\tabelaestilo\footnotesize
-\begin{longtable}{@{}L{2.9cm}L{1.6cm}L{5.3cm}L{5.3cm}@{}}
+\begin{longtable}{@{}L{2.9cm}L{1.9cm}L{5.3cm}L{5.0cm}@{}}
   \caption{Semáforos e travas do jogo}\label{tab:semaforos}\\
   \toprule
   \textbf{Primitiva} & \textbf{Inicial} & \textbf{Quem faz \code{down}} & \textbf{Quem faz \code{up}}\\
@@ -575,8 +580,8 @@ A Tabela~\ref{tab:semaforos} indica, para cada primitiva, quem faz \code{down} e
   \bottomrule
   \fontetabela{4}{elaborada pelos autores a partir de \code{src/dia.cpp}.}
   \endlastfoot
-  \code{clientes_} & \code{0} & \code{Dia::barbeiro()} & \code{Dia::cliente()} e \code{Dia::executar()}\\
-  \code{barbeiros_} & \code{0} & \code{Dia::cliente()} & \code{Dia::barbeiro()}\\
+  \code{clientes_} & \code{0} & \code{Dia::barbeiro()} (\code{down}); \code{Dia::cliente()} (\code{try_down}, ao desistir) & \code{Dia::cliente()} e \code{Dia::executar()}\\
+  \code{barbeiros_} & \code{0} & \code{Dia::cliente()} (\code{down} com prazo e \code{try_down}) & \code{Dia::barbeiro()}\\
   \code{mutex_} & \code{1} & \code{SecaoCritica} em todas as \textit{threads} & \code{~SecaoCritica} em todas as \textit{threads}\\
   \code{sentou_[i]} & \code{0} & \code{Dia::barbeiro(i)} & \code{Dia::cliente()}\\
   \code{corteFeito_[i]} & \code{0} & \code{Dia::cliente()} & \code{Dia::barbeiro(i)}\\
@@ -589,13 +594,13 @@ A Tabela~\ref{tab:semaforos} indica, para cada primitiva, quem faz \code{down} e
 
 \subsection{\texttt{clientes\_} (valor inicial 0)}
 \begin{ficha}
-  \item[Por que existe:] conta quantos clientes sentados aguardam atendimento. Permite que os barbeiros durmam bloqueados sem gastar CPU quando não há ninguém na fila.
+  \item[Por que existe:] cada cliente que senta deixa uma ficha em \code{clientes_}, e é isso que acorda um barbeiro. Permite que os barbeiros durmam bloqueados sem gastar CPU quando não há ninguém na fila. Quem decide se ainda há alguém para chamar é o contador \code{esperando}, protegido por \code{mutex_}: se um cliente desiste depois que um barbeiro já consumiu a ficha dele, sobra uma ficha órfã, e o barbeiro a reconhece porque \code{esperando} está em 0.
   \item[Por que começa em 0:] a barbearia abre sem clientes. Começar em \code{0} garante que todos os barbeiros bloqueiem imediatamente no primeiro \code{clientes_.down(cancelar_)} até a chegada do primeiro cliente (ou até o encerramento, quando \code{Dia::executar()} faz um \code{up()} por barbeiro).
 \end{ficha}
 
 \subsection{\texttt{barbeiros\_} (valor inicial 0)}
 \begin{ficha}
-  \item[Por que existe:] sinaliza que há um barbeiro disponível chamando o próximo cliente da fila de espera.
+  \item[Por que existe:] sinaliza que há um barbeiro disponível chamando o próximo cliente da fila de espera. É um semáforo único para todos os clientes, então não há garantia de ordem de chegada: qualquer cliente que espera pode ser o próximo.
   \item[Por que começa em 0:] nenhum barbeiro está chamando antes de ser acordado por um cliente. Se começasse positivo, um cliente passaria direto por \code{barbeiros_.down()} sem nenhum barbeiro pronto para recebê-lo.
 \end{ficha}
 
@@ -617,6 +622,12 @@ A Tabela~\ref{tab:semaforos} indica, para cada primitiva, quem faz \code{down} e
   \item[Por que começa em 0:] o corte ainda não terminou quando o cliente senta. O cliente espera em \code{corteFeito_[b]->down()} até o barbeiro concluir o corte e chamar \code{corteFeito_[i]->up()}.
 \end{ficha}
 
+\subsection{\texttt{saiu\_[i]} (valor inicial 0, um por barbeiro)}
+\begin{ficha}
+  \item[Por que existe:] fecha o aperto de mão do corte. Depois de \code{corteFeito_[i]->up()}, o barbeiro só volta a dormir quando o cliente avisa com \code{saiu_[i]->up()} que já saiu da cadeira. Sem ele, o próximo cliente do mesmo barbeiro poderia consumir o \code{up} destinado ao cliente anterior.
+  \item[Por que começa em 0:] ninguém saiu antes do primeiro corte. O barbeiro bloqueia em \code{saiu_[i]->down()} até o cliente sinalizar.
+\end{ficha}
+
 \subsection{\texttt{teclas\_} (valor inicial 0)}
 \begin{ficha}
   \item[Por que existe:] conecta a \textit{thread} de entrada (produtora) à \textit{thread} do barbeiro do jogador (consumidora) no modelo produtor e consumidor. Cada tecla \code{A}, \code{S} ou \code{D} vai para \code{filaTeclas_} e gera um \code{teclas_.up()}. Antes de iniciar um corte, \code{cortarComTeclas()} drena teclas antigas com \code{while (teclas_.try_down()) {}} dentro do \code{mutex_}.
@@ -628,40 +639,46 @@ A Tabela~\ref{tab:semaforos} indica, para cada primitiva, quem faz \code{down} e
   \item[Por que existe:] protege exclusivamente o vetor \code{threadsBarbeiros_} durante a inicialização dos barbeiros (\code{Dia::executar()}) e a contratação em tempo real pela tecla \code{C} (\code{Dia::contratar()}). É o único \code{std::mutex} fora da classe \code{Semaforo} e tem o mesmo papel de exclusão mútua (como um semáforo binário iniciado em 1). Em \code{Dia::contratar()}, \code{threadsMtx_} é sempre adquirido antes de \code{mutex_}, mantendo uma ordem fixa de travas sem risco de \textit{deadlock}.
 \end{ficha}
 
-O sétimo semáforo, \code{saiu_[i]}, e o contador \code{esperando} entraram com as melhorias e estão descritos no Capítulo~\ref{cap:melhorias}.
+O semáforo \code{saiu_[i]}, o contador \code{esperando} e a espera com prazo entraram com as melhorias; o Capítulo~\ref{cap:melhorias} explica por que cada um foi necessário.
 
+\needspace{24\baselineskip}
 \section{Ciclo cliente e barbeiro em pseudocódigo}
 
 O protocolo do Código~\ref{lst:ciclo} corresponde diretamente a \code{Dia::barbeiro()} e \code{Dia::cliente()} em \code{src/dia.cpp}.
 
-\renewcommand{\lstlistingname}{Código}
 \begin{lstlisting}[style=pseudo, caption={Ciclo do barbeiro e do cliente}, label={lst:ciclo}]
-BARBEIRO i (thread barbeiro):                CLIENTE id (thread cliente):
-  enquanto verdade:                            down(mutex)
-    // marca estado Dormindo                     cadeira = procurar cadeira livre
-    down(clientes)       // dorme sem fila       se não há cadeira:
-    se cancelado: sair                             perde reputação; up(mutex); termina
-                                                 senta na cadeira
-    down(mutex)                                up(mutex)
-      estado[i] = Chamando
-    up(mutex)                                  up(clientes)        // acorda um barbeiro
-    up(barbeiros)        // chama próximo      down(barbeiros)     // espera ser chamado
-
-    down(sentou[i])      // espera sentar      down(mutex)
-    down(mutex)                                  levanta da cadeira de espera
-      estado[i] = Cortando                       escolhe barbeiro b em estado Chamando
-    up(mutex)                                    barbeiro[b].cliente = id
-                                               up(mutex)
-    se jogador:
-      // repete down(teclas) até completar     up(sentou[b])       // avisa que sentou
-    senão:                                     down(corte_feito[b])// espera fim do corte
-      // avança progresso por ~3,5 s
-                                               down(mutex)
-    up(corte_feito[i])   // libera cliente       registra saída com corte novo
-    down(mutex)                                up(mutex)
-      soma caixa, reputação e atendidos        // destrutor decrementa clientesAtivos
+BARBEIRO i (thread barbeiro):                  CLIENTE id (thread cliente):
+  enquanto verdade:                              down(mutex)
+    // marca estado Dormindo                       cadeira = procurar cadeira livre
+    down(clientes)        // dorme sem fila        se não há cadeira:
+    se cancelado: sair                               perde reputação; up(mutex); termina
+                                                   senta na cadeira
+    down(mutex)                                  up(mutex)
+      se esperando == 0:  // ficha de quem
+        up(mutex); volta ao início // desistiu   down(mutex)
+      esperando = esperando - 1                    esperando = esperando + 1
+      estado[i] = Chamando                         up(clientes)        // acorda um barbeiro
+      up(barbeiros)       // chama o próximo     up(mutex)
     up(mutex)
+                                                 chamado = down(barbeiros, prazo de 12 s)
+    down(sentou[i])       // espera sentar       down(mutex)
+    down(mutex)                                    se não chamado e não try_down(barbeiros):
+      estado[i] = Cortando                           esperando = esperando - 1
+                                                     try_down(clientes)  // devolve a ficha
+    up(mutex)                                        levanta; perde reputação
+                                                     up(mutex); termina
+    se jogador:                                    levanta da cadeira de espera
+      // repete down(teclas) até completar         escolhe barbeiro b em estado Chamando
+    senão:                                         barbeiro[b].cliente = id
+      // avança progresso por ~3,5 s             up(mutex)
+                                                 up(sentou[b])         // avisa que sentou
+    up(corte_feito[i])    // libera o cliente    down(corte_feito[b])  // espera o fim do corte
+    down(mutex)                                  up(saiu[b])           // avisa que saiu
+      soma caixa, reputação e atendidos          down(mutex)
+    up(mutex)                                      registra saída com corte novo
+    down(saiu[i])         // espera sair         up(mutex)
 \end{lstlisting}
+\fontecodigo{elaborado pelos autores a partir de \code{src/dia.cpp}.}
 
 % ================================================================= 6
 \chapter{Modo demonstração}\label{cap:demo}
@@ -674,7 +691,7 @@ Em \code{Dia::cliente()} (\code{src/dia.cpp}):
 
 \begin{itemize}
   \item \textbf{Modo normal:} procurar uma cadeira livre (\code{cadeiraLivre()}) e ocupar essa cadeira (\code{sentar(cadeira, id)}) ficam dentro de uma \textbf{única} \code{SecaoCritica s(mutex_)}. Nenhum outro cliente interfere entre a checagem e a ocupação.
-  \item \textbf{Modo demonstração:} a checagem e a ocupação ficam em \textbf{duas} regiões críticas separadas, com uma pausa de \textbf{300~ms} (\code{cfg::ATRASO_DEMO}) no meio, como mostra o Código~\ref{lst:demo}.
+  \item \textbf{Modo demonstração:} a checagem e a ocupação ficam em \textbf{duas} regiões críticas separadas, com uma pausa de \textbf{300~ms} (\code{cfg::ATRASO_DEMO}, feita por \code{Dia::dormir()}, que desiste se o dia for cancelado) no meio, como mostra o Código~\ref{lst:demo}.
 \end{itemize}
 
 \begin{lstlisting}[style=cpp, caption={Regiões críticas separadas no modo demonstração}, label={lst:demo}]
@@ -682,17 +699,19 @@ Em \code{Dia::cliente()} (\code{src/dia.cpp}):
     SecaoCritica s(mutex_);
     cadeira = cadeiraLivre();           // 1. verifica qual cadeira está livre
 }
-std::this_thread::sleep_for(cfg::ATRASO_DEMO);  // janela de corrida aberta
+if (!dormir(cfg::ATRASO_DEMO)) return;  // janela de corrida (cancelável)
 if (cadeira >= 0) {
     SecaoCritica s(mutex_);
     if (!est_.cadeiras[cadeira].clientes.empty()) {
         ++est_.sobreposicoes;           // outro cliente já sentou aqui!
+        registrar(eu + ": sentou em cima de outro cliente!");
     }
     sentar(cadeira, id);                // 2. senta na mesma cadeira
 }
 \end{lstlisting}
+\fontecodigo{trecho de \code{Dia::cliente()} em \code{src/dia.cpp}.}
 
-Quando dois clientes chegam juntos (35\% das chegadas) e os barbeiros estão ocupados, os dois leem o mesmo índice de cadeira livre, dormem 300~ms e sentam um em cima do outro. Na tela, a cadeira fica vermelha com ``2 !!'', o log registra ``sentou em cima de outro cliente!'', o contador \texttt{sobreposições} sobe e o semáforo \code{clientes} pode até passar do número de cadeiras existentes.
+Quando dois clientes chegam juntos (35\% das chegadas) e os barbeiros estão ocupados, os dois podem ler o mesmo índice de cadeira livre, dormir 300~ms e sentar um em cima do outro. Na tela, a cadeira fica vermelha com ``2 !!'', o log registra ``sentou em cima de outro cliente!'', o contador \texttt{sobreposições} sobe e o semáforo \code{clientes} pode até passar do número de cadeiras existentes.
 
 \section{Erro de lógica, não de memória}
 
@@ -709,11 +728,11 @@ O fechamento com prazo, o \code{Q} que encerra só o dia e as guardas de cancela
 
 O \textbf{pacote B} trata da paciência dos clientes, do aperto de mão completo e do painel.
 
-\section{Paciência na fila com contador \NoCaseChange{\texttt{esperando}} e \NoCaseChange{\texttt{try\_down}}}
+\section{\texorpdfstring{Paciência na fila com contador \NoCaseChange{\texttt{esperando}} e \NoCaseChange{\texttt{try\_down}}}{Paciência na fila com contador esperando e try\_down}}
 
 Arquivos: \code{src/dia.cpp}, \code{src/semaforo.hpp}, \code{src/estado.hpp} e \code{src/tela.cpp}.
 
-Cada cadeira de espera ganha uma barra de paciência (verde, amarela e vermelha) e o cliente passa a esperar em \code{barbeiros} com prazo total de 12~s (\code{cfg::PACIENCIA}; para testes, a variável de ambiente \code{BARBEARIA_PACIENCIA} muda esse valor, entre 0,5~s e 3600~s). O prazo total vem de \code{Semaforo::down(prazo, cancelar)}. Para evitar fichas sobrando em \code{clientes} quando alguém desiste, entra um contador inteiro \code{esperando} protegido por \code{mutex_}:
+Cada cadeira de espera ganha uma barra de paciência (verde, amarela e vermelha; Figura~\ref{fig:paciencia}) e o cliente passa a esperar em \code{barbeiros} com prazo total de 12~s (\code{cfg::PACIENCIA}; para testes, a variável de ambiente \code{BARBEARIA_PACIENCIA} muda esse valor, entre 0,5~s e 3600~s). O prazo total vem de \code{Semaforo::down(prazo, cancelar)}. Para evitar fichas sobrando em \code{clientes} quando alguém desiste, entra um contador inteiro \code{esperando} protegido por \code{mutex_}:
 
 \begin{itemize}
   \item ao sentar, o cliente faz \code{++esperando} e \code{clientes_.up()} dentro do \code{mutex_};
@@ -728,32 +747,32 @@ Cada cadeira de espera ganha uma barra de paciência (verde, amarela e vermelha)
   \fonte{captura de tela do jogo, elaborada pelos autores.}
 \end{figure}
 
-\section{Aperto de mão completo com o sétimo semáforo \NoCaseChange{\texttt{saiu[i]}}}
+\section{\texorpdfstring{Aperto de mão completo com o sétimo semáforo \NoCaseChange{\texttt{saiu[i]}}}{Aperto de mão completo com o sétimo semáforo saiu[i]}}
 
 Arquivos: \code{src/dia.hpp} e \code{src/dia.cpp}.
 
 Na primeira versão, após \code{corteFeito_[i]->up()}, o barbeiro voltava imediatamente ao início do laço. Se o cliente que acabou o corte sofresse preempção antes de consumir esse \code{up}, um próximo cliente do mesmo barbeiro poderia consumi-lo no lugar dele.
 
-O novo semáforo \code{saiu[i]} (um por barbeiro, valor inicial 0) fecha esse problema: depois de sair de \code{corteFeito_[b]->down()}, o cliente chama \code{saiu[b]->up()}, e o barbeiro espera \code{saiu[i]->down()} antes de voltar a dormir. O protocolo passa a ter três etapas: \code{sentou[i]}, \code{corte_feito[i]} e \code{saiu[i]}, como mostra a Figura~\ref{fig:mapab}.
+O novo semáforo \code{saiu[i]} (um por barbeiro, valor inicial 0) fecha esse problema: depois de sair de \code{corteFeito_[b]->down()}, o cliente chama \code{saiu_[b]->up()}, e o barbeiro espera \code{saiu_[i]->down()} antes de voltar a dormir. O protocolo passa a ter três etapas: \code{sentou[i]}, \code{corte_feito[i]} e \code{saiu[i]}. A Figura~\ref{fig:mapab} mostra o mapa da primeira versão, para comparar com o atual (Figura~\ref{fig:mapa}).
 
 \begin{figure}[htbp]
   \centering
-  \caption{Mapa de \textit{threads} e semáforos com o pacote B}\label{fig:mapab}
-  \includegraphics[width=0.92\textwidth]{fig/por-dentro-pacote-b}
+  \caption{Mapa de \textit{threads} e semáforos na primeira versão, sem \texttt{saiu[i]} e sem prazo}\label{fig:mapab}
+  \includegraphics[width=0.92\textwidth]{fig/por-dentro-hoje}
   \fonte{elaborada pelos autores.}
 \end{figure}
 
-\section{Intervalo base de chegada em 2,5 s}
+\section{\texorpdfstring{Intervalo base de chegada em 2,5~\NoCaseChange{s}}{Intervalo base de chegada em 2,5 s}}
 
 Arquivo: \code{src/dia.cpp}, função \code{Dia::porta()}.
 
 Reduz o intervalo inicial de 4,5~s para 2,5~s para que a fila e os bloqueios em \code{barbeiros} aconteçam já no primeiro dia.
 
-\section{Painel ao vivo na tecla \NoCaseChange{\texttt{Tab}}}
+\section{\texorpdfstring{Painel ao vivo na tecla \NoCaseChange{\texttt{Tab}}}{Painel ao vivo na tecla Tab}}
 
 Arquivos: \code{src/dia.cpp} e \code{src/tela.cpp}.
 
-Alterna a tela do jogo para um painel com todos os semáforos (valor e \textit{threads} no \code{down}), o contador \code{esperando} e o estado das \textit{threads} vivas, tornando visíveis ao vivo \code{sentou[i]}, \code{corte_feito[i]}, \code{saiu[i]} e \code{teclas}. A \textit{thread} de desenho continua sendo a única que chama o ncurses: \code{Dia::capturar()} copia tudo sob o \code{mutex_}.
+Alterna a tela do jogo para um painel com todos os semáforos (valor e \textit{threads} no \code{down}), o contador \code{esperando} e o estado das \textit{threads} vivas, tornando visíveis ao vivo \code{sentou[i]}, \code{corte_feito[i]}, \code{saiu[i]} e \code{teclas}. A \textit{thread} de desenho continua sendo a única que chama o ncurses: \code{Dia::capturar()} copia o estado do jogo sob o \code{mutex_} e lê os contadores dos semáforos logo em seguida, então o painel é uma leitura ao vivo, não um retrato atômico. A Figura~\ref{fig:painel} mostra o painel com dois barbeiros.
 
 No painel, azul indica \textit{threads} bloqueadas no \code{down} e vermelho indica semáforo em 0 com fila. O placar do fim do dia também mostra a linha \code{Desistiram}.
 
