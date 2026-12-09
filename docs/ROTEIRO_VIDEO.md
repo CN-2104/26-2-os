@@ -25,7 +25,7 @@ Na montagem, não corte:
 
 | # | Cena | Quem | Tempo |
 |---|---|---|---|
-| 1 | Abertura | Todos | 0:40 |
+| 1 | Abertura | Todos | 1:10 |
 | 2 | O jogo e as regras | Arthur Martins | 0:45 |
 | 3 | Jogando um dia | Christyan | 1:40 |
 | 4 | Mapa das threads | Arthur Santana | 1:00 |
@@ -35,21 +35,21 @@ Na montagem, não corte:
 | 8 | Paciência: down com prazo | Giovanna | 1:10 |
 | 9 | Modo demonstração: contar e sentar separados | Arthur Martins | 0:55 |
 | 10 | Instalação, testes, manual e despedida | Arthur Martins e todos | 0:50 |
-| | **Total** | | **~11:55** |
+| | **Total** | | **~12:25** |
 
 ---
 
-## 1. Abertura (Todos, 0:40)
+## 1. Abertura (Todos, 1:10)
 
 **Tela:** menu do jogo (`./barbearia`) parado, com as quatro câmeras visíveis.
 
-**Arthur Martins:** "Oi! Esse é o nosso trabalho de Sistemas Operacionais I, com a professora Kalinka: a Barbearia do Sono, um jogo em C++ feito com threads e semáforos."
+**Arthur Martins:** "Oi! Esse é o nosso trabalho de Sistemas Operacionais I, com a professora Kalinka: a Barbearia do Sono, um jogo em C++ feito com threads e semáforos. A ideia do jogo e como usar as threads e os semáforos nele, a gente discutiu junto, presencialmente, a partir do storyboard. Depois cada um ficou com uma parte."
 
 **Cada um, em uma frase:**
-- "Eu sou o Arthur Santana, e eu [o que fez]."
-- "Eu sou o Arthur Martins, e eu [o que fez]."
-- "Eu sou o Christyan, e eu [o que fez]."
-- "Eu sou a Giovanna, e eu [o que fez]."
+- "Eu sou o Arthur Santana. Eu escrevi a primeira versão do jogo: as threads, os semáforos do barbeiro sonolento e a tela."
+- "Eu sou o Christyan. Eu levantei as opções de jogo com storyboard e o plano. Depois fiz as melhorias de sincronização, como a paciência e o painel do Tab, os testes automáticos e o manual."
+- "Eu sou o Arthur Martins. Eu testei a instalação no Linux, montei este vídeo e preparei a entrega."
+- "Eu sou a Giovanna. Eu testei e ajustei o jogo no Windows, pelo WSL, e fiz a revisão geral do manual e do roteiro."
 
 ---
 
