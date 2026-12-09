@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <iterator>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -64,22 +65,50 @@ Texto truncar(Texto s, int colunas) {
     return s.substr(0, i);
 }
 
-void escrever(const Layout& l, int y, int x, Texto s, Cor fg = TEXTO, Cor bg = FUNDO,
+// Sem UTF-8 os acentos e símbolos viram bytes soltos. Troca por ASCII.
+std::string paraTerminal(Texto s) {
+    if (textoUtf8()) return std::string(s);
+    static constexpr std::pair<Texto, char> trocas[] = {
+        {"á", 'a'}, {"à", 'a'}, {"â", 'a'}, {"ã", 'a'}, {"é", 'e'}, {"ê", 'e'}, {"í", 'i'},
+        {"ó", 'o'}, {"ô", 'o'}, {"õ", 'o'}, {"ú", 'u'}, {"ç", 'c'}, {"Á", 'A'}, {"À", 'A'},
+        {"Â", 'A'}, {"Ã", 'A'}, {"É", 'E'}, {"Ê", 'E'}, {"Í", 'I'}, {"Ó", 'O'}, {"Ô", 'O'},
+        {"Õ", 'O'}, {"Ú", 'U'}, {"Ç", 'C'}, {"·", '-'}, {"›", '>'}, {"‹", '<'}, {"↓", 'v'},
+        {"■", '#'}, {"□", '.'},
+    };
+    std::string r;
+    for (std::size_t i = 0; i < s.size();) {
+        const auto c = static_cast<unsigned char>(s[i]);
+        const std::size_t n = c < 0x80 ? 1 : c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : 2;
+        const Texto letra = s.substr(i, n);
+        char troca = n == 1 ? letra[0] : '?';
+        for (const auto& [de, para] : trocas)
+            if (letra == de) troca = para;
+        r += troca;
+        i += n;
+    }
+    return r;
+}
+
+void escrever(const Layout& l, int y, int x, Texto texto, Cor fg = TEXTO, Cor bg = FUNDO,
               attr_t extra = A_NORMAL, int max = 160) {
-    s = truncar(s, std::min(max, l.w - x));
+    const std::string convertido = paraTerminal(texto);
+    const Texto s = truncar(convertido, std::min(max, l.w - x));
     if (s.empty()) return;
     attrset(estilo(fg, bg, extra));
     mvaddnstr(l.oy + y, l.ox + x, s.data(), static_cast<int>(s.size()));
 }
 
-void centro(const Layout& l, int y, int x, int w, Texto s, Cor fg = TEXTO, Cor bg = FUNDO,
+// As medidas valem para o texto já convertido para o terminal.
+void centro(const Layout& l, int y, int x, int w, Texto texto, Cor fg = TEXTO, Cor bg = FUNDO,
             attr_t extra = A_NORMAL) {
-    s = truncar(s, w);
+    const std::string convertido = paraTerminal(texto);
+    const Texto s = truncar(convertido, w);
     escrever(l, y, x + (w - largura(s)) / 2, s, fg, bg, extra);
 }
 
-void direita(const Layout& l, int y, int xFim, Texto s, Cor fg = TEXTO, Cor bg = FUNDO,
+void direita(const Layout& l, int y, int xFim, Texto texto, Cor fg = TEXTO, Cor bg = FUNDO,
              attr_t extra = A_NORMAL) {
+    const std::string s = paraTerminal(texto);
     escrever(l, y, xFim - largura(s), s, fg, bg, extra);
 }
 
