@@ -174,7 +174,7 @@ void desenharPorta(const Layout& l, const Estado& e) {
     preencher(l, a, PAINEL);
     faixa(l, a, "PORTA  /  SAÍDAS");
     const int escala = l.amplo ? 2 : 1;
-    const int y = a.y + (l.amplo ? 2 : std::max(1, (a.h - 5) / 2));
+    const int y = a.y + (l.amplo ? 1 : std::max(1, (a.h - 5) / 2));
     const int x = a.x + (l.amplo ? (a.w - 12) / 2 : 1);
     objeto(l, y, x, e.portaAberta ? Objeto::PortaAberta : Objeto::PortaFechada, escala, PAINEL);
 
