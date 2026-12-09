@@ -280,9 +280,10 @@ void desenharCorte(const Layout& l, const Quadro& q) {
     const int escala = l.amplo && cabeDobro ? 2 : 1;
     const int ySprite = base - sprites::ALT_BARBEIRO * escala;
     const int nome = l.amplo ? a.y + (a.h >= 20 ? 2 : 1) : ySprite - 1;
-    const Cor parede = l.amplo ? PISO : PAINEL;
+    // A cena fica sempre sobre a parede (PISO): os sprites têm um fundo só.
+    const Cor parede = PISO;
+    preencher(l, {nome, a.x, base - nome, a.w}, parede);
     if (l.amplo) {
-        preencher(l, {nome, a.x, base - nome, a.w}, parede);
         preencher(l, {base, a.x, status - base, a.w}, PAINEL);
         riscar(l, base, a.x, a.w, PAREDE, PISO);
     }
@@ -355,7 +356,7 @@ void desenharEspera(const Layout& l, const Quadro& q) {
         const int meio = x + w / 2;
         const int larguraSprite = sprites::LARG_ESPERA * escala;
         const bool conflito = c.clientes.size() > 1;
-        const Cor fundo = conflito ? VINHO_CLARO : PAINEL;
+        const Cor fundo = conflito ? VINHO : PAINEL;
         if (conflito) {
             const int destaque = std::min(w, larguraSprite + 2);
             preencher(l, {ySprite, x + (w - destaque) / 2, rotulo - ySprite, destaque}, fundo);

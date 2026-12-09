@@ -9,12 +9,12 @@
 
 namespace {
 
-// Um índice a mais para a cor padrão do terminal (-1).
-std::array<std::array<short, 257>, 257> pares{};
-short proximoPar;
-int limitePares;
+// A posição zero representa a cor padrão do terminal (-1).
+using GradePares = std::array<std::array<short, 257>, 257>;
+
 bool colorido;
 bool xterm;
+bool utf8;
 bool blocos;
 bool corPadrao;
 
@@ -37,52 +37,8 @@ short corBasica(short cor) {
     }
 }
 
-short par(short frente, short fundo) {
-    if (frente == -1 && fundo == -1) return 0;
-    short& salvo = pares[frente + 1][fundo + 1];
-    if (salvo == 0) {
-        if (proximoPar <= limitePares && init_pair(proximoPar, frente, fundo) == OK)
-            salvo = proximoPar++;
-        else
-            salvo = -1;
-    }
-    return salvo > 0 ? salvo : std::max<short>(0, pares[frente + 1][0]);
-}
-
-}  // namespace
-
-void iniciarCores() {
-    colorido = has_colors() && start_color() == OK;
-    xterm = colorido && COLORS >= 256;
-    blocos = xterm && cabeEmUmaColuna("▀") && cabeEmUmaColuna("▄") && cabeEmUmaColuna("█");
-    corPadrao = colorido && use_default_colors() == OK;
-    // COLOR_PAIR usa os bits de A_COLOR; ncurses 5.7 também exige short.
-    limitePares = colorido ? std::min(COLOR_PAIRS - 1, PAIR_NUMBER(A_COLOR)) : 0;
-    proximoPar = 1;
-    pares = {};
-}
-
-bool cores256() { return xterm; }
-bool pixelArt() { return blocos; }
-
-attr_t estilo(short frente, short fundo, attr_t extra) {
-    if (!colorido) return extra;
-    if (!xterm) {
-        frente = corBasica(frente);
-        fundo = -1;
-    }
-    if (!corPadrao) {
-        if (frente < 0) frente = COLOR_WHITE;
-        if (fundo < 0) fundo = COLOR_BLACK;
-    }
-    return extra | COLOR_PAIR(par(frente, fundo));
-}
-
-namespace sprites {
-namespace {
-
+using sprites::Objeto;
 using Bitmap = std::span<const std::string_view>;
-using namespace std::literals;
 
 // Os pontos deixam a parede aparecer. Maiúsculas e minúsculas distinguem
 // materiais e sombras na paleta de pixel(), logo abaixo.
@@ -238,31 +194,68 @@ constexpr std::string_view tesoura[] = {
     "d..d...LLL",
     ".dd.......",
 };
+// Combinações que estilo() aceita fora dos sprites (ver sprites.hpp).
+constexpr short frentesTexto[] = {PADRAO, TEXTO, CINZA, AMARELO, AZUL, VERDE, VERMELHO, ROXO};
+constexpr short fundosTexto[] = {FUNDO, PAINEL, PAREDE, PISO, PINHO, VINHO, LATAO, ALERTA};
+constexpr short frentesLinha[] = {MOLDURA, MADEIRA, PAREDE};
+constexpr short fundosLinha[] = {FUNDO, PAINEL, PAREDE, PISO, PINHO};
+// As barras pintam o fundo com a própria cor.
+constexpr short barras[] = {VERDE, AMARELO, VERMELHO, ROXO};
+
+constexpr std::array<short, 6> listras{167, 167, TEXTO, 67, 67, TEXTO};
+// Avental e sombra: você e os contratados.
+constexpr short aventais[] = {179, 139};
+constexpr short sombras[] = {137, 96};
+
+// Cada cliente usa um visual inteiro (cabelo, pele, roupa). Tons soltos
+// multiplicariam as combinações de cores e estourariam os pares.
+struct Visual {
+    short cabelo, pele, roupa;
+};
+constexpr Visual visuais[] = {
+    {94, 223, 109}, {130, 180, 174}, {239, 216, 179},
+    {94, 173, 110}, {88, 223, 151}, {250, 180, 139},
+};
+constexpr int NUM_VISUAIS = static_cast<int>(std::size(visuais));
+// Na sobreposição as roupas somem sob uma camisa só.
+constexpr short roupaConflito = 110;
 
 struct Tintura {
-    short avental = 179;
-    short sombra = 137;
-    short cabelo = 94;
-    short roupa = 109;
-    short pele = 223;
-    short outroCabelo = 239;
-    short outraPele = 180;
+    short avental = aventais[0];
+    short sombra = sombras[0];
+    short cabelo = visuais[0].cabelo;
+    short roupa = visuais[0].roupa;
+    short pele = visuais[0].pele;
+    short outroCabelo = visuais[1].cabelo;
+    short outraPele = visuais[1].pele;
 };
 
-constexpr std::array<short, 6> cabelos{94, 130, 239, 137, 52, 250};
-constexpr std::array<short, 6> roupas{109, 174, 179, 110, 151, 139};
-constexpr std::array<short, 4> peles{223, 180, 216, 173};
-
-Tintura cliente(int id) {
-    const auto n = static_cast<unsigned>(std::max(0, id));
+constexpr Tintura cliente(int id) {
+    const Visual& v = visuais[std::max(0, id) % NUM_VISUAIS];
     Tintura t;
-    t.cabelo = cabelos[n % cabelos.size()];
-    t.roupa = roupas[(n + n / 3) % roupas.size()];
-    t.pele = peles[n % peles.size()];
+    t.cabelo = v.cabelo;
+    t.pele = v.pele;
+    t.roupa = v.roupa;
     return t;
 }
 
-short pixel(char c, short fundo, const Tintura& t) {
+constexpr Tintura tinturaBarbeiro(int id, bool jogador) {
+    Tintura t = cliente(id);
+    t.avental = aventais[!jogador];
+    t.sombra = sombras[!jogador];
+    return t;
+}
+
+constexpr Tintura tinturaSobreposta(int id, int segundo) {
+    Tintura t = cliente(id);
+    const Tintura outro = cliente(segundo);
+    t.outroCabelo = outro.cabelo;
+    t.outraPele = outro.pele;
+    t.roupa = roupaConflito;
+    return t;
+}
+
+constexpr short pixel(char c, short fundo, const Tintura& t) {
     switch (c) {
         // Madeira, ferragens, vidro e luz.
         case 'm': return 95;
@@ -320,18 +313,126 @@ Bitmap mapa(Objeto qual) {
     return {};
 }
 
-void celula(int y, int x, short cima, short baixo, short fundo) {
-    if (cima == fundo && baixo == fundo) return;
+struct ParCor {
+    short frente, fundo;
+};
+
+// Par de uma célula com o pixel de cima e o de baixo. {PADRAO, PADRAO}: nada
+// a desenhar. A cor maior vai sempre na frente: ▀, ▄, █ e o espaço
+// cobrem as quatro situações, então cada dupla de cores gasta um par só.
+constexpr ParCor parCelula(short cima, short baixo, short fundo) {
     if (cima == baixo) {
-        attrset(estilo(cima));
-        mvaddstr(y, x, "█");
-    } else if (cima == fundo) {
-        attrset(estilo(baixo, cima));
-        mvaddstr(y, x, "▄");
-    } else {
-        attrset(estilo(cima, baixo));
-        mvaddstr(y, x, "▀");
+        if (cima == fundo) return {PADRAO, PADRAO};
+        baixo = fundo;  // célula cheia: o fundo do par nem aparece
     }
+    return {std::max(cima, baixo), std::min(cima, baixo)};
+}
+
+// Cada combinação (frente, fundo) que pode aparecer na sessão recebe um
+// número fixo de par, calculado em compilação: o texto em todas as
+// combinações das listas acima e, nos sprites, cada dupla vertical de pixels
+// de cada desenho, com cada tintura possível, sobre o fundo dele.
+struct Paleta {
+    GradePares numero{};
+    int tamanho = 0;
+
+    constexpr void incluir(ParCor par) {
+        if (par.frente == PADRAO && par.fundo == PADRAO) return;
+        short& n = numero[par.frente + 1][par.fundo + 1];
+        if (!n) n = static_cast<short>(++tamanho);
+    }
+
+    constexpr void sprite(Bitmap mapa, short fundo, const Tintura& t = {}) {
+        for (std::size_t y = 0; y + 1 < mapa.size(); y += 2) {
+            for (std::size_t x = 0; x < mapa[y].size(); ++x) {
+                const short cima = pixel(mapa[y][x], fundo, t);
+                const short baixo = pixel(mapa[y + 1][x], fundo, t);
+                incluir(parCelula(cima, baixo, fundo));  // escala 1
+                if (cima == baixo) continue;
+                incluir(parCelula(cima, cima, fundo));   // escala 2: célula cheia
+                incluir(parCelula(baixo, baixo, fundo));
+            }
+        }
+    }
+};
+
+constexpr Paleta paletaDaLoja() {
+    Paleta p;
+    for (short fundo : fundosTexto)
+        for (short frente : frentesTexto) p.incluir({frente, fundo});
+    for (short fundo : fundosLinha)
+        for (short frente : frentesLinha) p.incluir({frente, fundo});
+    for (short cor : barras) p.incluir({PADRAO, cor});
+
+    // Os fundos de cada desenho seguem o que sprites.hpp documenta.
+    for (Bitmap arte : {Bitmap(portaAberta), Bitmap(portaFechada), Bitmap(portaTrancada),
+                        Bitmap(caixa), Bitmap(tesoura), Bitmap(cadeira)})
+        p.sprite(arte, PAINEL);
+    for (Bitmap arte : {Bitmap(espelho), Bitmap(planta), Bitmap(balcao)}) p.sprite(arte, PISO);
+    for (bool jogador : {true, false}) {
+        // Sem cliente, só o avental muda.
+        p.sprite(dormindo, PISO, tinturaBarbeiro(0, jogador));
+        p.sprite(chamando, PISO, tinturaBarbeiro(0, jogador));
+        for (int i = 0; i < NUM_VISUAIS; ++i) {
+            p.sprite(cortando, PISO, tinturaBarbeiro(i, jogador));
+            p.sprite(cortandoMao, PISO, tinturaBarbeiro(i, jogador));
+        }
+    }
+    for (int i = 0; i < NUM_VISUAIS; ++i) {
+        p.sprite(sentado, PAINEL, cliente(i));
+        for (int j = 0; j < NUM_VISUAIS; ++j) p.sprite(sobreposto, VINHO, tinturaSobreposta(i, j));
+    }
+    // O poste gira as listras; a tampa encosta em qualquer uma delas.
+    for (std::size_t i = 0; i < listras.size(); ++i) {
+        p.incluir(parCelula(listras[i], listras[(i + 1) % listras.size()], PADRAO));
+        p.incluir(parCelula(AMARELO, listras[i], PADRAO));
+        p.incluir(parCelula(listras[i], listras[i], PADRAO));
+    }
+    p.incluir(parCelula(AMARELO, AMARELO, PADRAO));
+    return p;
+}
+
+constexpr Paleta paleta256 = paletaDaLoja();
+
+// Máximo de pares da sessão inteira, em qualquer tela, tamanho ou resize.
+// O ncurses do macOS para em 255 (COLOR_PAIRS = 256 no xterm-256color).
+inline constexpr int MAX_PARES = 255;
+static_assert(paleta256.tamanho <= MAX_PARES, "a paleta não cabe nos pares do ncurses");
+
+// Sem 256 cores, as cores caem para as 8 ANSI e o fundo é sempre o padrão:
+// no máximo 9 x 9 combinações.
+std::array<std::array<short, 9>, 9> paresBasicos{};
+short proximoBasico;
+std::array<bool, MAX_PARES + 1> iniciado{};
+
+short corTerminal(short cor, short padrao) { return cor == PADRAO && !corPadrao ? padrao : cor; }
+
+short par(short frente, short fundo) {
+    if (frente == PADRAO && fundo == PADRAO) return 0;
+    if (!xterm) {
+        short& n = paresBasicos[frente + 1][fundo + 1];
+        if (n == 0) {
+            n = proximoBasico++;
+            init_pair(n, corTerminal(frente, COLOR_WHITE), corTerminal(fundo, COLOR_BLACK));
+        }
+        return n;
+    }
+    // Combinação fora da paleta: usa a cor padrão em vez de criar par novo.
+    const short n = paleta256.numero[frente + 1][fundo + 1];
+    if (n == 0) return 0;
+    if (!iniciado[n]) {
+        init_pair(n, corTerminal(frente, COLOR_WHITE), corTerminal(fundo, COLOR_BLACK));
+        iniciado[n] = true;
+    }
+    return n;
+}
+
+void celula(int y, int x, short cima, short baixo, short fundo) {
+    const auto [frente, fundoPar] = parCelula(cima, baixo, fundo);
+    if (frente == PADRAO) return;
+    attrset(estilo(frente, fundoPar));
+    const char* glifo = cima == baixo ? (cima == frente ? "█" : " ") : cima == frente ? "▀" : "▄";
+    mvaddstr(y, x, glifo);
 }
 
 void bitmap(int y, int x, Bitmap mapa, int escala, Cor fundo, const Tintura& t = {}) {
@@ -358,6 +459,34 @@ void desenhoSimples(int y, int x, Bitmap linhas, int escala, Cor cor, Cor fundo)
 
 }  // namespace
 
+void iniciarCores() {
+    colorido = has_colors() && start_color() == OK;
+    // COLOR_PAIR usa os bits de A_COLOR; o ncurses do macOS também exige short.
+    const int limite = colorido ? std::min(COLOR_PAIRS - 1, PAIR_NUMBER(A_COLOR)) : 0;
+    xterm = colorido && COLORS >= 256 && limite >= paleta256.tamanho;
+    utf8 = cabeEmUmaColuna("é");
+    blocos = xterm && utf8 && cabeEmUmaColuna("▀") && cabeEmUmaColuna("▄") && cabeEmUmaColuna("█");
+    corPadrao = colorido && use_default_colors() == OK;
+    paresBasicos = {};
+    proximoBasico = 1;
+    iniciado = {};
+}
+
+bool cores256() { return xterm; }
+bool textoUtf8() { return utf8; }
+bool pixelArt() { return blocos; }
+
+attr_t estilo(short frente, short fundo, attr_t extra) {
+    if (!colorido) return extra;
+    if (!xterm) {
+        frente = corBasica(frente);
+        fundo = PADRAO;
+    }
+    return extra | COLOR_PAIR(par(frente, fundo));
+}
+
+namespace sprites {
+
 void barbeiro(int y, int x, const Barbeiro& b, int fase, int escala, Cor fundo) {
     const bool dorme = b.estado == EstadoBarbeiro::Dormindo;
     const bool chama = b.estado == EstadoBarbeiro::Chamando;
@@ -370,11 +499,7 @@ void barbeiro(int y, int x, const Barbeiro& b, int fase, int escala, Cor fundo) 
                        b.jogador ? AMARELO : ROXO, fundo);
         return;
     }
-    Tintura t = cliente(b.cliente);
-    if (!b.jogador) {
-        t.avental = 139;
-        t.sombra = 96;
-    }
+    const Tintura t = tinturaBarbeiro(b.cliente, b.jogador);
     bitmap(y, x, dorme ? Bitmap(dormindo) : chama ? Bitmap(chamando) :
            fase % 2 ? Bitmap(cortando) : Bitmap(cortandoMao), escala, fundo, t);
 }
@@ -390,13 +515,8 @@ void espera(int y, int x, const Cadeira& c, int escala, Cor fundo) {
                        conflito ? VERMELHO : VERDE, fundo);
         return;
     }
-    Tintura t = cliente(c.clientes.empty() ? 0 : c.clientes[0]);
-    if (conflito) {
-        const Tintura outro = cliente(c.clientes[1]);
-        t.outroCabelo = outro.cabelo;
-        t.outraPele = outro.pele;
-        t.roupa = 110;
-    }
+    const Tintura t = conflito ? tinturaSobreposta(c.clientes[0], c.clientes[1]) :
+                                 cliente(c.clientes.empty() ? 0 : c.clientes[0]);
     bitmap(y, x, c.clientes.empty() ? Bitmap(cadeira) :
            conflito ? Bitmap(sobreposto) : Bitmap(sentado), escala, fundo, t);
 }
@@ -423,19 +543,19 @@ void objeto(int y, int x, Objeto qual, int escala, Cor fundo) {
 int largura(Objeto qual) { return static_cast<int>(mapa(qual).front().size()); }
 
 void poste(int y, int x, int altura, int fase, Cor fundo) {
-    constexpr std::array<short, 6> listras{167, 167, TEXTO, 67, 67, TEXTO};
     if (!pixelArt()) {
         for (int i = 0; i < altura; ++i) {
             attrset(estilo((i + fase) % 2 ? AZUL : VERMELHO, fundo));
             mvaddstr(y + i, x, (i + fase) % 2 ? "|/|" : "|\\|");
         }
     } else {
+        // O poste cobre a célula toda: o fundo não entra no par.
         for (int i = 0; i < altura; ++i) {
             for (int c = 0; c < 3; ++c) {
                 constexpr short tampa = AMARELO;
                 short a = altura >= 3 && i == 0 ? tampa : listras[(2 * i + c + fase) % listras.size()];
                 short b = altura >= 3 && i + 1 == altura ? tampa : listras[(2 * i + c + fase + 1) % listras.size()];
-                celula(y + i, x + c, a, b, fundo);
+                celula(y + i, x + c, a, b, PADRAO);
             }
         }
     }
