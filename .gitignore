@@ -6,3 +6,11 @@ tsan.log*
 test-out/
 __pycache__/
 *.pyc
+docs/manual/*.aux
+docs/manual/*.log
+docs/manual/*.fls
+docs/manual/*.fdb_latexmk
+docs/manual/*.toc
+docs/manual/*.out
+docs/manual/*.lol
+docs/manual/manual.pdf

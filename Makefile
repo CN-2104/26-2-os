@@ -21,7 +21,7 @@ endif
 SRC := $(wildcard src/*.cpp)
 OBJ := $(SRC:src/%.cpp=$(BUILD)/%.o)
 
-.PHONY: all run demo tsan clean
+.PHONY: all run demo tsan clean manual
 
 all: $(BIN)
 
@@ -46,6 +46,12 @@ tsan:
 	$(MAKE) BIN=barbearia-tsan BUILD=build-tsan \
 	  CXXFLAGS="-std=c++20 -O1 -g -Wall -Wextra -fsanitize=thread" \
 	  LDFLAGS="-fsanitize=thread"
+
+# Manual em LaTeX (classe USPSC): gera docs/MANUAL.pdf a partir de
+# docs/manual/manual.tex. Precisa de pdflatex e latexmk (TeX Live ou MacTeX).
+manual:
+	cd docs/manual && latexmk -pdf -interaction=nonstopmode -halt-on-error manual.tex
+	cp docs/manual/manual.pdf docs/MANUAL.pdf
 
 clean:
 	rm -rf build build-tsan barbearia barbearia-tsan

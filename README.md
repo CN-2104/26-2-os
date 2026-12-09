@@ -5,13 +5,16 @@ Jogo de terminal para o trabalho prático de SSC0140 Sistemas Operacionais I.
 Sem cliente, você dorme. Com as cadeiras de espera cheias, o próximo cliente
 dá meia-volta e a barbearia perde reputação.
 
+Vídeo de apresentação: **[inserir link do vídeo]**
+
 ## Compilar e jogar
 
 Requisitos: compilador com C++20 (GCC 11+ ou Clang 14+), `make` e ncurses.
 
 ```sh
 # Ubuntu / Debian / WSL
-sudo apt install build-essential libncurses-dev
+sudo apt update
+sudo apt install build-essential libncurses-dev pkg-config
 
 # Fedora
 sudo dnf install gcc-c++ make ncurses-devel
@@ -19,6 +22,9 @@ sudo dnf install gcc-c++ make ncurses-devel
 # macOS (ncurses já vem no sistema)
 xcode-select --install
 ```
+
+No Windows, o jogo roda pelo WSL: `wsl --install` no PowerShell (como
+administrador), depois os comandos do Ubuntu acima no aplicativo Ubuntu. O passo a passo está na seção 2.3 do manual.
 
 ```sh
 make          # gera ./barbearia
@@ -58,8 +64,8 @@ Seguimos as sugestões do documento de opções do grupo:
 | Compilação | Makefile |
 | Modo demonstração | sim, desliga a proteção do mutex nas cadeiras |
 
-Usamos `std::thread` com `join()` explícito em vez de `std::jthread` porque o
-libc++ do macOS ainda trata `jthread` como experimental.
+Usamos `std::thread` com `join()` explícito em vez de `std::jthread` para que
+a ordem de encerramento das threads fique visível no código.
 
 ## Threads
 
@@ -140,7 +146,10 @@ o dia tem prazo de fechamento (`cfg::PRAZO_FECHAMENTO`: 20 s sem nenhum corte
 pronto depois que a porta fecha), para o fim do dia não travar se o jogador
 parar de cortar. Já a `SecaoCritica` usa o
 `down()` bloqueante de `mutex`, mas apenas em trechos curtos de acesso ao estado
-em memória.
+em memória: das operações de semáforo, dentro dela só há `up()` e
+`try_down()`, então nenhuma thread bloqueia segurando o `mutex`. O argumento
+completo de por que não há deadlock nem aviso perdido está na seção 5.6 do
+manual.
 
 ## Fim do dia
 
@@ -164,14 +173,20 @@ aparece quando o barbeiro está ocupado e a fila está formada.
 Cada acesso à memória continua protegido; o erro mostrado é o de lógica
 (check-then-act), sem comportamento indefinido no programa.
 
+## Manual
+
+O manual do jogo está em `docs/MANUAL.pdf` (e em texto no `MANUAL.md`). O PDF
+sai de `docs/manual/manual.tex` com `make manual`, que precisa de `pdflatex` e
+`latexmk` (TeX Live ou MacTeX); a classe USPSC já vem em `docs/manual/`.
+
 ## Estrutura
 
 ```
 Makefile
-MANUAL.md        manual do jogo (fonte do docs/MANUAL.pdf)
+MANUAL.md        manual do jogo em Markdown (para ler no GitHub)
 docs/            PDF do manual, telas e diagramas
-tools/
-  manual_pdf.py  gera docs/MANUAL.pdf (instruções no topo do arquivo)
+  manual/        fonte LaTeX do docs/MANUAL.pdf (`make manual`)
+tools/           testes automáticos (ver tools/README.md)
 src/
   config.hpp     números do jogo (preços, tempos, limites)
   semaforo.hpp   Semaforo (down/up) e SecaoCritica (RAII do mutex)

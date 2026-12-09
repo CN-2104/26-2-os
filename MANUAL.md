@@ -32,11 +32,13 @@
 
 Você controla o barbeiro principal. Sem clientes, a sua thread dorme em um semáforo. Quando clientes chegam e encontram todas as cadeiras de espera ocupadas, eles vão embora e a barbearia perde reputação. Durante a partida, você acompanha em tempo real os eventos das threads e o estado dos semáforos na base da tela.
 
+O vídeo de apresentação do grupo, com o jogo sendo jogado e a explicação do código das threads e dos semáforos, está em: **[inserir link do vídeo]**.
+
 ---
 
 ## 2. Instalação e execução
 
-O jogo tem Linux como plataforma oficial, funciona nativamente no macOS e roda no Windows pelo WSL.
+O jogo tem Linux como plataforma oficial, funciona nativamente no macOS e roda no Windows pelo WSL (passo a passo na seção 2.3).
 
 ### 2.1. Pré-requisitos
 
@@ -45,7 +47,7 @@ O jogo tem Linux como plataforma oficial, funciona nativamente no macOS e roda n
 - Biblioteca **ncurses** (versão wide `ncursesw` no Linux, para acentos e caracteres UTF-8)
 - Terminal com pelo menos **80x24** caracteres e codificação **UTF-8**
 
-> **Nota sobre bibliotecas:** o enunciado pede que todas as bibliotecas necessárias sejam fornecidas com o trabalho. O projeto não usa nenhuma biblioteca externa de terceiros. A única dependência além da biblioteca padrão do C++20 é a **ncurses**, que já vem nos repositórios oficiais do Linux e pré-instalada no macOS.
+> **Nota sobre bibliotecas:** o enunciado pede que todas as bibliotecas necessárias sejam fornecidas com o trabalho. Além da biblioteca padrão do C++20, o jogo depende só da **ncurses**, que é uma biblioteca do sistema operacional e não vai junto no pacote. No macOS ela já vem instalada; no Linux e no WSL ela é instalada pelo gerenciador de pacotes com os comandos da seção 2.2. O `Makefile` liga com `-lncurses` no macOS e com `-lncursesw` no Linux.
 
 ### 2.2. Pacotes por sistema operacional
 
@@ -70,7 +72,48 @@ xcode-select --install
 
 No macOS, a ncurses já vem no sistema operacional e o `Makefile` usa `-lncurses` automaticamente.
 
-### 2.3. Conferir o ambiente antes de compilar
+### 2.3. Windows: instalação passo a passo pelo WSL
+
+O jogo usa chamadas POSIX (`poll()` e `read()` no terminal) e a ncurses, que não existem no Windows nativo. No Windows ele roda pelo WSL (*Windows Subsystem for Linux*), que executa um Ubuntu dentro do próprio Windows.
+
+1. **Instalar o WSL (uma vez só).** No PowerShell aberto como administrador, execute o comando abaixo e reinicie o computador quando ele pedir:
+
+   ```powershell
+   wsl --install
+   ```
+
+2. **Abrir o Ubuntu.** No menu Iniciar, abra o aplicativo **Ubuntu**. Na primeira vez ele pede para criar um usuário e uma senha do Linux, que é a senha usada pelo `sudo`.
+
+3. **Instalar o compilador e a ncurses**, no terminal do Ubuntu:
+
+   ```sh
+   sudo apt update
+   sudo apt install build-essential libncurses-dev pkg-config git
+   ```
+
+4. **Obter o código.** Há duas opções:
+   - baixar o repositório direto no Ubuntu:
+
+     ```sh
+     git clone https://github.com/arthursantana-dev/26-2-os.git
+     cd 26-2-os
+     ```
+
+   - ou usar uma pasta que já está no Windows. O disco `C:` aparece no Ubuntu como `/mnt/c`; use aspas se o caminho tiver espaços:
+
+     ```sh
+     cd "/mnt/c/Users/SEU_USUARIO/Downloads/26-2-os"
+     ```
+
+5. **Compilar e jogar:**
+
+   ```sh
+   make run
+   ```
+
+Use o **Windows Terminal** (padrão no Windows 11), que já trabalha em UTF-8, com a janela em pelo menos 80x24 caracteres (seção 2.7).
+
+### 2.4. Conferir o ambiente antes de compilar
 
 Verifique se o compilador suporta C++20:
 
@@ -86,7 +129,7 @@ pkg-config --libs ncursesw
 
 A saída esperada inclui `-lncursesw`. Se `pkg-config` não estiver instalado, o `Makefile` tenta ligar com `-lncursesw` diretamente.
 
-### 2.4. Compilar e rodar
+### 2.5. Compilar e rodar
 
 Na raiz do repositório:
 
@@ -103,7 +146,7 @@ make demo     # compila e inicia com o modo demonstração ligado
 make clean    # remove arquivos temporários e executáveis
 ```
 
-### 2.5. Opções de linha de comando
+### 2.6. Opções de linha de comando
 
 O executável aceita duas opções (definidas em `src/main.cpp`, função `lerOpcoes`):
 
@@ -112,13 +155,13 @@ O executável aceita duas opções (definidas em `src/main.cpp`, função `lerOp
 | `--demo` | desligado | Inicia o jogo com o modo demonstração ativado (mutex das cadeiras dividido). |
 | `--dia SEGUNDOS` | `60` | Define por quantos segundos a porta fica aberta em cada dia. Ex.: `./barbearia --dia 20`. |
 
-### 2.6. Requisitos do terminal
+### 2.7. Requisitos do terminal
 
 O jogo desenha em uma área centralizada de **80 colunas por 24 linhas** (`src/tela.cpp`). Se a janela for menor, aparece a mensagem `"Aumente o terminal para pelo menos 80x24."`.
 
 O terminal também precisa estar em **UTF-8** (`std::setlocale(LC_ALL, "")` em `Tela::Tela()`), para exibir acentos, setas (`←`), bordas das caixas e os marcadores `■` e `□` da faixa de semáforos.
 
-### 2.7. Verificação de corridas de memória (opcional)
+### 2.8. Verificação de corridas de memória (opcional)
 
 Para compilar com ThreadSanitizer durante testes:
 
@@ -157,6 +200,7 @@ Todos os parâmetros ficam centralizados em `src/config.hpp` (e o estado inicial
 | Paciência na cadeira de espera | 12 segundos | `cfg::PACIENCIA` |
 | Perda de reputação por cliente que desistiu de esperar | -5 | `cfg::PERDA_DESISTENCIA` |
 | Tempo padrão de porta aberta | 60 segundos | `cfg::DURACAO_DIA_PADRAO` |
+| Prazo de fechamento sem corte | 20 segundos | `cfg::PRAZO_FECHAMENTO` |
 | Tempo de corte do barbeiro contratado | ~3,5 segundos (varia ±20%) | `cfg::SEGUNDOS_CORTE_CONTRATADO` |
 | Chance de chegarem 2 clientes juntos | 35% | `cfg::CHANCE_DUPLA` |
 
@@ -174,9 +218,9 @@ Todos os parâmetros ficam centralizados em `src/config.hpp` (e o estado inicial
 
 **Fim do dia, loja e derrota:**
 
-- Quando o relógio chega a `0:00`, a porta fecha e não entram novos clientes. Quem já está lá dentro continua sendo atendido.
-- **Prazo de fechamento:** com a porta fechada, se passam 20 s sem nenhum corte pronto (`cfg::PRAZO_FECHAMENTO`), a principal encerra o dia. Quem ainda estava lá dentro vai embora sem pagar e sem contar no placar. Cada corte pronto reinicia a contagem.
-- **Derrota:** se a reputação chegar a **0** em qualquer momento, a barbearia fecha na hora (`BARBEARIA FECHADA`) e a partida termina.
+- Quando o tempo do dia acaba (o relógio mostra `0:00`), a porta fecha e não entram novos clientes. Quem já está lá dentro continua sendo atendido.
+- **Prazo de fechamento:** com a porta fechada, se passam 20 s sem nenhum corte pronto (`cfg::PRAZO_FECHAMENTO`), a principal encerra o dia. Quem ainda esperava ou estava no meio de um corte vai embora sem pagar e sem contar no placar. Cada corte pronto reinicia a contagem.
+- **Derrota:** se a reputação chegar a **0**, a principal percebe na verificação seguinte (a cada 50 ms), a barbearia fecha (`BARBEARIA FECHADA`) e a partida termina.
 - **Loja entre dias:** ao concluir o dia com reputação positiva, aparece o placar (`FIM DO DIA N`) e a loja. Nela você pode gastar o caixa comprando cadeiras de espera (`[1]`, R$ 100, até 6) ou contratando barbeiros (`[2]`, R$ 150, até 3). Você também pode contratar durante o expediente com `C`, desde que a porta ainda esteja aberta e haja caixa suficiente.
 
 ### 3.3. Leitura da tela
@@ -206,7 +250,7 @@ Cada região da tela tem um papel claro:
 | `A`, `S`, `D` | Durante o dia | Avança o corte do cliente na sua cadeira, na ordem exibida. |
 | `C` | Durante o dia | Contrata um barbeiro por R$ 150 (com porta aberta), criando uma thread na hora. |
 | `Tab` | Durante o dia | Abre e fecha o painel "POR DENTRO" com todos os semáforos e threads ao vivo. |
-| `Q` | Durante o dia | Encerra o dia e vai ao placar e à loja, mantendo caixa, cadeiras e barbeiros. Quem estava esperando vai embora sem punição. |
+| `Q` | Durante o dia | Encerra o dia e vai ao placar; se a reputação ainda for positiva, segue para a loja, mantendo caixa, cadeiras e barbeiros. Quem estava esperando vai embora sem punição. |
 | `1` | Fim do dia (loja) | Compra uma cadeira de espera nova (R$ 100, até 6). |
 | `2` | Fim do dia (loja) | Contrata um barbeiro (R$ 150, até 3). |
 | `Enter` | Fim do dia (loja) | Começa o próximo dia. |
@@ -220,7 +264,7 @@ Ligando o modo demonstração (`./barbearia --demo`, `make demo` ou tecla `D` no
 
 ## 4. Threads do jogo
 
-O jogo usa **7 tipos de thread** (`std::thread` com `join()` explícito, pois a biblioteca padrão `libc++` do macOS ainda trata `std::jthread` como experimental). No menu e na loja existe apenas a thread principal; as demais nascem durante o dia (porta, entrada, desenho e os barbeiros no início; clientes e contratados ao longo do dia) e terminam antes do placar.
+O jogo usa **7 tipos de thread** (`std::thread` com `join()` explícito, para que a ordem de encerramento fique visível no código). No menu e na loja existe apenas a thread principal; as demais nascem durante o dia (porta, entrada, desenho e os barbeiros no início; clientes e contratados ao longo do dia) e terminam antes do placar.
 
 ### 4.1. Visão geral
 
@@ -253,14 +297,14 @@ O jogo usa **7 tipos de thread** (`std::thread` com `join()` explícito, pois a 
 #### 3. Cliente
 - **Quantas:** uma por cliente que chega à barbearia (várias vivas ao mesmo tempo).
 - **Onde nasce:** `Dia::porta()` (`src/dia.cpp`), dentro de uma lambda que executa `Dia::cliente(id)` e marca `tc.terminou = true` ao sair.
-- **O que faz:** entra em `mutex_` para procurar cadeira livre (ou em duas regiões no modo demonstração). Sem vaga, desconta reputação, registra saída irritada e termina. Com vaga, senta, faz `clientes_.up()`, bloqueia em `barbeiros_.down(cancelar_)`, levanta da fila, encontra o barbeiro em estado `Chamando`, registra seu `id` nele, faz `sentou_[b]->up()` e bloqueia em `corteFeito_[b]->down(cancelar_)`. Ao sair (por qualquer caminho), o objeto local `AoSair` decrementa `clientesAtivos` sob `mutex_`.
+- **O que faz:** entra em `mutex_` para procurar cadeira livre (ou em duas regiões no modo demonstração). Sem vaga, desconta reputação, registra saída irritada e termina. Com vaga, senta e, dentro do `mutex_`, faz `++esperando` e `clientes_.up()`. Depois espera um barbeiro em `barbeiros_.down(paciencia_, cancelar_)`, com prazo total de 12 s. Se o prazo vence, tenta `barbeiros_.try_down()` dentro do `mutex_`: se conseguir, foi chamado no último instante; se não, faz `--esperando`, devolve a ficha com `clientes_.try_down()` e desiste. Chamado, levanta da fila, encontra o barbeiro em estado `Chamando`, registra seu `id` nele, faz `sentou_[b]->up()`, bloqueia em `corteFeito_[b]->down(cancelar_)` e, ao sair da cadeira, faz `saiu_[b]->up()`. Ao sair (por qualquer caminho), o objeto local `AoSair` decrementa `clientesAtivos` sob `mutex_`.
 - **Onde termina (`join`):** recolhida pela thread `porta` em `Dia::porta()`, tanto durante o dia (quando `terminou` fica verdadeiro) quanto no laço final de `Dia::porta()`.
 - **Por que precisa ser uma thread:** cada cliente tem ciclo de vida independente e precisa bloquear em semáforos próprios (`barbeiros_` e `corteFeito_[b]`) enquanto outros clientes chegam, sentam ou vão embora simultaneamente.
 
 #### 4. Barbeiro (você)
 - **Quantas:** 1 por dia (índice `0`, `jogador = true`).
 - **Onde nasce:** `Dia::executar()` chama `Dia::iniciarBarbeiro(0)` (`src/dia.cpp`), adicionando a thread em `threadsBarbeiros_` com `Dia::barbeiro(0)`.
-- **O que faz:** entra em `Dormindo`, bloqueia em `clientes_.down(cancelar_)` medindo `segundosDormindo`, passa para `Chamando`, faz `barbeiros_.up()`, espera `sentou_[0]->down(cancelar_)`, muda para `Cortando`, executa `Dia::cortarComTeclas(0)` (bloqueando em `teclas_.down(cancelar_)`), libera o cliente com `corteFeito_[0]->up()` e credita pagamento, gorjeta e reputação.
+- **O que faz:** entra em `Dormindo` e bloqueia em `clientes_.down(cancelar_)` medindo `segundosDormindo`. Ao acordar, entra no `mutex_`: se `esperando == 0`, a ficha era de quem desistiu e ele volta a dormir; senão, faz `--esperando`, passa para `Chamando` e faz `barbeiros_.up()` na mesma região crítica. Espera `sentou_[0]->down(cancelar_)`, muda para `Cortando`, executa `Dia::cortarComTeclas(0)` (bloqueando em `teclas_.down(cancelar_)`), libera o cliente com `corteFeito_[0]->up()`, credita pagamento, gorjeta e reputação e espera `saiu_[0]->down(cancelar_)` antes de voltar a dormir.
 - **Onde termina (`join`):** a principal acorda o barbeiro com `clientes_.up()` após ligar `cancelar_` e executa `t.join()` em `threadsBarbeiros_` (`Dia::executar()`, `src/dia.cpp`).
 - **Por que precisa ser uma thread:** precisa bloquear realmente em `clientes_.down()` quando não há fila e em `teclas_.down()` durante o corte, sem impedir que clientes cheguem, contratados trabalhem ou a tela seja atualizada.
 
@@ -274,7 +318,7 @@ O jogo usa **7 tipos de thread** (`std::thread` com `join()` explícito, pois a 
 #### 6. Entrada
 - **Quantas:** 1 por dia.
 - **Onde nasce:** `Dia::executar()` (`src/dia.cpp`, `std::thread tEntrada(&Dia::entrada, this)`).
-- **O que faz:** em `Dia::entrada()`, lê teclas diretamente de `STDIN_FILENO` usando `poll()` (timeout de 50 ms) e `read()`, sem tocar no ncurses. Enfileira `A`, `S` e `D` em `filaTeclas_` e chama `teclas_.up()` na mesma região crítica (sob `mutex_`). Com `C`, chama `Dia::contratar()`. Com `Q`, liga `cancelar_`, o que encerra só o dia.
+- **O que faz:** em `Dia::entrada()`, lê teclas diretamente de `STDIN_FILENO` usando `poll()` (timeout de 50 ms) e `read()`, sem tocar no ncurses. Enfileira `A`, `S` e `D` em `filaTeclas_` e chama `teclas_.up()` na mesma região crítica (sob `mutex_`). Com `C`, chama `Dia::contratar()`. Com `Tab`, alterna o painel "POR DENTRO". Com `Q`, liga `cancelar_`, o que encerra só o dia.
 - **Onde termina (`join`):** é a primeira thread a receber `join` em `Dia::executar()` (`tEntrada.join()`), logo após `pararEntrada_ = true`. Essa ordem garante que nenhuma contratação nova altere `threadsBarbeiros_` durante o encerramento.
 - **Por que precisa ser uma thread:** o teclado precisa responder a qualquer instante (mesmo para cancelar com `Q` ou contratar com `C`), sem bloquear o desenho nem depender do ritmo dos cortes. Ler direto do terminal também evita usar `getch()` do ncurses fora da thread de desenho.
 
@@ -291,7 +335,7 @@ O jogo usa **7 tipos de thread** (`std::thread` com `join()` explícito, pois a 
 
 A figura abaixo resume quais threads interagem com cada semáforo no código atual:
 
-![Mapa de threads e semáforos no código atual](docs/por-dentro-hoje.svg)
+![Mapa de threads e semáforos no código atual](docs/por-dentro-pacote-b.svg)
 
 ### 5.1. Por que `std::counting_semaphore` e a classe `Semaforo`
 
@@ -306,22 +350,23 @@ O jogo implementa semáforos usando `std::counting_semaphore<>` do C++20, encaps
 
 | Primitiva | Inicial | Quem faz `down` (arquivo e função) | Quem faz `up` (arquivo e função) |
 |---|---|---|---|
-| `clientes_` | `0` | `Dia::barbeiro()` (`src/dia.cpp`) | `Dia::cliente()` e `Dia::executar()` (`src/dia.cpp`) |
-| `barbeiros_` | `0` | `Dia::cliente()` (`src/dia.cpp`) | `Dia::barbeiro()` (`src/dia.cpp`) |
+| `clientes_` | `0` | `Dia::barbeiro()` (`down`) e `Dia::cliente()` (`try_down`, ao desistir) (`src/dia.cpp`) | `Dia::cliente()` e `Dia::executar()` (`src/dia.cpp`) |
+| `barbeiros_` | `0` | `Dia::cliente()` (`down` com prazo e `try_down`) (`src/dia.cpp`) | `Dia::barbeiro()` (`src/dia.cpp`) |
 | `mutex_` | `1` | `SecaoCritica` em todas as threads (`src/dia.cpp`) | `~SecaoCritica` em todas as threads (`src/dia.cpp`) |
 | `sentou_[i]` | `0` | `Dia::barbeiro(i)` (`src/dia.cpp`) | `Dia::cliente()` (`src/dia.cpp`) |
 | `corteFeito_[i]` | `0` | `Dia::cliente()` (`src/dia.cpp`) | `Dia::barbeiro(i)` (`src/dia.cpp`) |
+| `saiu_[i]` | `0` | `Dia::barbeiro(i)` (`src/dia.cpp`) | `Dia::cliente()` (`src/dia.cpp`) |
 | `teclas_` | `0` | `Dia::cortarComTeclas()` (`src/dia.cpp`, `down` e `try_down`) | `Dia::entrada()` (`src/dia.cpp`) |
 | `threadsMtx_` (`std::mutex`) | destravado | `std::lock_guard` em `Dia::executar()` e `Dia::contratar()` (`src/dia.cpp`) | destrutor de `std::lock_guard` (`src/dia.cpp`) |
 
 ### 5.3. Por que cada semáforo existe e por que tem esse valor inicial
 
 #### 1. `clientes_` (valor inicial `0`)
-- **Por que existe:** conta quantos clientes sentados aguardam atendimento. Permite que os barbeiros durmam bloqueados sem gastar CPU quando não há ninguém na fila.
+- **Por que existe:** cada cliente que senta deixa uma ficha em `clientes_`, e é isso que acorda um barbeiro. Permite que os barbeiros durmam bloqueados sem gastar CPU quando não há ninguém na fila. Quem decide se ainda há alguém para chamar é o contador `esperando`, protegido por `mutex_`: se um cliente desiste depois que um barbeiro já consumiu a ficha dele, sobra uma ficha órfã, e o barbeiro a reconhece porque `esperando` está em 0.
 - **Por que começa em `0`:** a barbearia abre sem clientes. Começar em `0` garante que todos os barbeiros bloqueiem imediatamente no primeiro `clientes_.down(cancelar_)` até a chegada do primeiro cliente (ou até o encerramento, quando `Dia::executar()` faz um `up()` por barbeiro).
 
 #### 2. `barbeiros_` (valor inicial `0`)
-- **Por que existe:** sinaliza que há um barbeiro disponível chamando o próximo cliente da fila de espera.
+- **Por que existe:** sinaliza que há um barbeiro disponível chamando o próximo cliente da fila de espera. É um semáforo único para todos os clientes, então não há garantia de ordem de chegada: qualquer cliente que espera pode ser o próximo.
 - **Por que começa em `0`:** nenhum barbeiro está chamando antes de ser acordado por um cliente. Se começasse positivo, um cliente passaria direto por `barbeiros_.down()` sem nenhum barbeiro pronto para recebê-lo.
 
 #### 3. `mutex_` (valor inicial `1`)
@@ -336,11 +381,15 @@ O jogo implementa semáforos usando `std::counting_semaphore<>` do C++20, encaps
 - **Por que existe:** mantém a thread do cliente na cadeira do barbeiro `i` enquanto o corte acontece. Sem ele, o cliente sairia da barbearia no instante em que sentasse.
 - **Por que começa em `0`:** o corte ainda não terminou quando o cliente senta. O cliente espera em `corteFeito_[b]->down()` até o barbeiro concluir o corte e chamar `corteFeito_[i]->up()`.
 
-#### 6. `teclas_` (valor inicial `0`)
+#### 6. `saiu_[i]` (valor inicial `0`, um por barbeiro)
+- **Por que existe:** fecha o aperto de mão do corte. Depois de `corteFeito_[i]->up()`, o barbeiro só volta a dormir quando o cliente avisa com `saiu_[i]->up()` que já saiu da cadeira. Sem ele, o próximo cliente do mesmo barbeiro poderia consumir o `up` destinado ao cliente anterior.
+- **Por que começa em `0`:** ninguém saiu antes do primeiro corte. O barbeiro bloqueia em `saiu_[i]->down()` até o cliente sinalizar.
+
+#### 7. `teclas_` (valor inicial `0`)
 - **Por que existe:** conecta a thread de entrada (produtora) à thread do barbeiro do jogador (consumidora) no modelo produtor e consumidor. Cada tecla `A`, `S` ou `D` vai para `filaTeclas_` e gera um `teclas_.up()`. Antes de iniciar um corte, `cortarComTeclas()` drena teclas antigas com `while (teclas_.try_down()) {}` dentro do `mutex_`.
 - **Por que começa em `0`:** não há teclas digitadas ao abrir o dia. O barbeiro do jogador bloqueia em `teclas_.down()` até o jogador pressionar uma tecla de corte.
 
-#### 7. `threadsMtx_` (`std::mutex` em `src/dia.hpp`)
+#### 8. `threadsMtx_` (`std::mutex` em `src/dia.hpp`)
 - **Por que existe:** protege exclusivamente o vetor `threadsBarbeiros_` durante a inicialização dos barbeiros (`Dia::executar()`) e a contratação em tempo real pela tecla `C` (`Dia::contratar()`). É o único `std::mutex` fora da classe `Semaforo` e tem o mesmo papel de exclusão mútua (como um semáforo binário iniciado em `1`). Em `Dia::contratar()`, `threadsMtx_` é sempre adquirido antes de `mutex_`, mantendo uma ordem fixa de travas sem risco de deadlock.
 
 ### 5.4. Ciclo cliente e barbeiro em pseudocódigo
@@ -348,32 +397,53 @@ O jogo implementa semáforos usando `std::counting_semaphore<>` do C++20, encaps
 O protocolo abaixo corresponde diretamente a `Dia::barbeiro()` e `Dia::cliente()` em `src/dia.cpp`:
 
 ```text
-BARBEIRO i (thread barbeiro):                CLIENTE id (thread cliente):
-  enquanto verdade:                            down(mutex)
-    // marca estado Dormindo                     cadeira = procurar cadeira livre
-    down(clientes)       // dorme sem fila       se não há cadeira:
-    se cancelado: sair                             perde reputação; up(mutex); termina
-                                                 senta na cadeira
-    down(mutex)                                up(mutex)
-      estado[i] = Chamando
-    up(mutex)                                  up(clientes)        // acorda um barbeiro
-    up(barbeiros)        // chama próximo      down(barbeiros)     // espera ser chamado
-
-    down(sentou[i])      // espera sentar      down(mutex)
-    down(mutex)                                  levanta da cadeira de espera
-      estado[i] = Cortando                       escolhe barbeiro b em estado Chamando
-    up(mutex)                                    barbeiro[b].cliente = id
-                                               up(mutex)
-    se jogador:
-      // repete down(teclas) até completar     up(sentou[b])       // avisa que sentou
-    senão:                                     down(corte_feito[b])// espera fim do corte
-      // avança progresso por ~3,5 s
-                                               down(mutex)
-    up(corte_feito[i])   // libera cliente       registra saída com corte novo
-    down(mutex)                                up(mutex)
-      soma caixa, reputação e atendidos        // destrutor decrementa clientesAtivos
+BARBEIRO i (thread barbeiro):                  CLIENTE id (thread cliente):
+  enquanto verdade:                              down(mutex)
+    // marca estado Dormindo                       cadeira = procurar cadeira livre
+    down(clientes)        // dorme sem fila        se não há cadeira:
+    se cancelado: sair                               perde reputação; up(mutex); termina
+                                                   senta na cadeira
+    down(mutex)                                  up(mutex)
+      se esperando == 0:  // ficha de quem
+        up(mutex); volta ao início // desistiu   down(mutex)
+      esperando = esperando - 1                    esperando = esperando + 1
+      estado[i] = Chamando                         up(clientes)        // acorda um barbeiro
+      up(barbeiros)       // chama o próximo     up(mutex)
     up(mutex)
+                                                 chamado = down(barbeiros, prazo de 12 s)
+    down(sentou[i])       // espera sentar       down(mutex)
+    down(mutex)                                    se não chamado e não try_down(barbeiros):
+      estado[i] = Cortando                           esperando = esperando - 1
+                                                     try_down(clientes)  // devolve a ficha
+    up(mutex)                                        levanta; perde reputação
+                                                     up(mutex); termina
+    se jogador:                                    levanta da cadeira de espera
+      // repete down(teclas) até completar         escolhe barbeiro b em estado Chamando
+    senão:                                         barbeiro[b].cliente = id
+      // avança progresso por ~3,5 s             up(mutex)
+                                                 up(sentou[b])         // avisa que sentou
+    up(corte_feito[i])    // libera o cliente    down(corte_feito[b])  // espera o fim do corte
+    down(mutex)                                  up(saiu[b])           // avisa que saiu
+      soma caixa, reputação e atendidos          down(mutex)
+    up(mutex)                                      registra saída com corte novo
+    down(saiu[i])         // espera sair         up(mutex)
 ```
+
+### 5.5. Relação com a solução dos slides
+
+A solução do barbeiro sonolento vista em aula (Aula 08) usa os semáforos `customers` (0), `barbers` (0) e `mutex` (1), o contador `waiting` e a constante `CHAIRS`. O jogo mantém os três semáforos com os mesmos valores iniciais e o mesmo papel: `clientes_`, `barbeiros_` e `mutex_`. O contador `esperando` faz o papel de `waiting`, e as cadeiras de espera são um vetor protegido pelo mesmo `mutex_`. Há duas diferenças, cada uma com o seu motivo. Primeiro, existem até quatro barbeiros, e por isso cada um tem o seu aperto de mão (`sentou[i]`, `corte_feito[i]` e `saiu[i]`) para que cada cliente seja cortado pelo barbeiro que o chamou. Segundo, o cliente tem paciência, e por isso o `down(barbeiros)` tem prazo e o barbeiro sabe reconhecer a ficha de quem desistiu.
+
+### 5.6. Por que a sincronização está correta
+
+Cada argumento abaixo pode ser conferido em `src/dia.cpp`.
+
+- **Nenhuma thread bloqueia segurando o `mutex_`.** Das operações de semáforo, dentro de uma `SecaoCritica` só aparecem `up()` e `try_down()`, que nunca bloqueiam. Todo `down` que pode esperar (`clientes`, `barbeiros`, `sentou[i]`, `corte_feito[i]`, `saiu[i]` e `teclas`) fica fora da região crítica. Assim, nenhuma espera circular passa pelo `mutex_`, e o único aninhamento de travas (`threadsMtx_` antes de `mutex_`, em `Dia::contratar()`) segue sempre a mesma ordem. Não há deadlock.
+- **Nenhum aviso se perde.** O semáforo guarda o `up` como uma ficha. Se um cliente faz `up(clientes)` quando nenhum barbeiro está dormindo, a ficha fica no contador e o próximo barbeiro que fizer `down(clientes)` passa direto.
+- **As contas de `esperando` fecham.** Fora do `mutex_`, `esperando` é igual às fichas em `clientes` mais os barbeiros que já passaram do `down(clientes)` e ainda não entraram no `mutex_`. O cliente que senta soma 1 nos dois lados, o barbeiro que entra no `mutex_` desconta 1, e o cliente que desiste desconta 1 de `esperando` e recolhe a sua ficha com `try_down(clientes)`; se um barbeiro já a pegou, sobra exatamente um barbeiro a mais, que encontra `esperando == 0` e volta a dormir. Por isso um barbeiro nunca faz `up(barbeiros)` sem haver um cliente esperando.
+- **Cada cliente encontra exatamente um barbeiro.** O barbeiro passa para `Chamando` e faz `up(barbeiros)` na mesma região crítica. O cliente, já com a ficha de `barbeiros`, escolhe dentro do `mutex_` um barbeiro em `Chamando` ainda sem cliente e grava o seu `id` nele. O número de barbeiros nesse estado é igual às fichas em `barbeiros` mais os clientes que já pegaram uma ficha e ainda não escolheram; então a busca nunca falha e dois clientes nunca escolhem o mesmo barbeiro. Daí em diante o par usa só os semáforos daquele barbeiro.
+- **Todo `join` termina.** Toda espera entre threads usa `down(cancelar)` ou `down` com prazo e confere `cancelar_` a cada 50 ms. A única espera sem prazo é a do `mutex_`, que só fica travado em trechos curtos e sem bloqueio (primeiro item).
+
+**Como verificamos.** Além do raciocínio acima, o jogo foi testado com o ThreadSanitizer (`make tsan`, seção 2.8) e com os cinco cenários automáticos de `tools/cenarios.sh` (dia normal cortando, menu e manual, modo demonstração, `Q` no meio do dia e porta fechada sem ninguém cortar). Os cenários rodam o binário com ThreadSanitizer num terminal virtual e falham se houver relatório de corrida ou se o jogo não fechar em até 3 s no fim do roteiro (o que pegaria um `join` travado). Eles rodam no GitHub Actions a cada push e passam sem nenhum relatório.
 
 ---
 
@@ -383,27 +453,28 @@ O modo demonstração existe para mostrar visualmente o problema que o semáforo
 
 ### 6.1. O que muda no código
 
-Em `Dia::cliente()` (`src/dia.cpp`, linhas 235 a 258):
+Em `Dia::cliente()` (`src/dia.cpp`):
 
 - **Modo normal:** procurar uma cadeira livre (`cadeiraLivre()`) e ocupar essa cadeira (`sentar(cadeira, id)`) ficam dentro de uma **única** `SecaoCritica s(mutex_)`. Nenhum outro cliente interfere entre a checagem e a ocupação.
-- **Modo demonstração:** a checagem e a ocupação ficam em **duas** regiões críticas separadas, com uma pausa de **300 ms** (`cfg::ATRASO_DEMO`) no meio:
+- **Modo demonstração:** a checagem e a ocupação ficam em **duas** regiões críticas separadas, com uma pausa de **300 ms** (`cfg::ATRASO_DEMO`, feita por `Dia::dormir()`, que desiste se o dia for cancelado) no meio:
 
 ```cpp
 {
     SecaoCritica s(mutex_);
     cadeira = cadeiraLivre();           // 1. verifica qual cadeira está livre
 }
-std::this_thread::sleep_for(cfg::ATRASO_DEMO);  // janela de corrida aberta
+if (!dormir(cfg::ATRASO_DEMO)) return;  // janela de corrida (cancelável)
 if (cadeira >= 0) {
     SecaoCritica s(mutex_);
     if (!est_.cadeiras[cadeira].clientes.empty()) {
         ++est_.sobreposicoes;           // outro cliente já sentou aqui!
+        registrar(eu + ": sentou em cima de outro cliente!");
     }
     sentar(cadeira, id);                // 2. senta na mesma cadeira
 }
 ```
 
-Quando dois clientes chegam juntos (35% das chegadas) e os barbeiros estão ocupados, os dois leem o mesmo índice de cadeira livre, dormem 300 ms e sentam um em cima do outro. Na tela, a cadeira fica vermelha com `2 !!`, o log registra `"sentou em cima de outro cliente!"`, o contador `sobreposições` sobe e o semáforo `clientes` pode até passar do número de cadeiras existentes.
+Quando dois clientes chegam juntos (35% das chegadas) e os barbeiros estão ocupados, os dois podem ler o mesmo índice de cadeira livre, dormir 300 ms e sentar um em cima do outro. Na tela, a cadeira fica vermelha com `2 !!`, o log registra `"sentou em cima de outro cliente!"`, o contador `sobreposições` sobe e o semáforo `clientes` pode até passar do número de cadeiras existentes.
 
 ### 6.2. Erro de lógica, não de memória
 
@@ -419,7 +490,7 @@ Esta seção resume as melhorias feitas depois da primeira versão do jogo.
 
 O fechamento com prazo, o `Q` que encerra só o dia e as guardas de cancelamento (`porta()` e `contratar()` param com `cancelar_`; `Semaforo::down(cancelar)` testa o cancelamento antes de esperar) já estão descritos no corpo deste manual.
 
-O **pacote B** trata da paciência dos clientes, do aperto de mão completo e do painel:
+As melhorias a seguir tratam da paciência dos clientes, do aperto de mão completo e do painel:
 
 #### 1. Paciência na fila com contador `esperando` e `try_down` (`src/dia.cpp`, `src/semaforo.hpp`, `src/estado.hpp`, `src/tela.cpp`)
 Cada cadeira de espera ganha uma barra de paciência (verde, amarela e vermelha) e o cliente passa a esperar em `barbeiros` com prazo total de 12 s (`cfg::PACIENCIA`; para testes, a variável de ambiente `BARBEARIA_PACIENCIA` muda esse valor, entre 0,5 s e 3600 s). O prazo total vem de `Semaforo::down(prazo, cancelar)`. Para evitar fichas sobrando em `clientes` quando alguém desiste, entra um contador inteiro `esperando` protegido por `mutex_`:
@@ -431,15 +502,15 @@ Cada cadeira de espera ganha uma barra de paciência (verde, amarela e vermelha)
 #### 2. Aperto de mão completo com o 7º semáforo `saiu[i]` (`src/dia.hpp`, `src/dia.cpp`)
 Na primeira versão, após `corteFeito_[i]->up()`, o barbeiro volta imediatamente ao início do laço. Se o cliente que acabou o corte sofrer preempção antes de consumir esse `up`, um próximo cliente do mesmo barbeiro pode consumi-lo no lugar dele.
 
-O novo semáforo `saiu[i]` (um por barbeiro, valor inicial `0`) fecha esse problema: depois de sair de `corteFeito_[b]->down()`, o cliente chama `saiu[b]->up()`, e o barbeiro espera `saiu[i]->down()` antes de voltar a dormir. O protocolo passa a ter três etapas: `sentou[i]`, `corte_feito[i]` e `saiu[i]`.
+O novo semáforo `saiu[i]` (um por barbeiro, valor inicial `0`) fecha esse problema: depois de sair de `corteFeito_[b]->down()`, o cliente chama `saiu_[b]->up()`, e o barbeiro espera `saiu_[i]->down()` antes de voltar a dormir. O protocolo passa a ter três etapas: `sentou[i]`, `corte_feito[i]` e `saiu[i]`. Para comparar com o mapa atual da seção 5, este é o da primeira versão:
 
-![Mapa de threads e semáforos com o pacote B](docs/por-dentro-pacote-b.svg)
+![Mapa de threads e semáforos na primeira versão, sem saiu[i] e sem prazo](docs/por-dentro-hoje.svg)
 
 #### 3. Intervalo base de chegada em 2,5 s (`src/dia.cpp`, `Dia::porta()`)
 Reduz o intervalo inicial de 4,5 s para 2,5 s para que a fila e os bloqueios em `barbeiros` aconteçam já no primeiro dia.
 
 #### 4. Painel ao vivo na tecla `Tab` (`src/dia.cpp`, `src/tela.cpp`)
-Alterna a tela do jogo para um painel com todos os semáforos (valor e threads no `down`), o contador `esperando` e o estado das threads vivas, tornando visíveis ao vivo `sentou[i]`, `corte_feito[i]`, `saiu[i]` e `teclas`. A thread de desenho continua sendo a única que chama o ncurses: `Dia::capturar()` copia tudo sob o `mutex_`.
+Alterna a tela do jogo para um painel com todos os semáforos (valor e threads no `down`), o contador `esperando` e o estado das threads vivas, tornando visíveis ao vivo `sentou[i]`, `corte_feito[i]`, `saiu[i]` e `teclas`. A thread de desenho continua sendo a única que chama o ncurses: `Dia::capturar()` copia o estado do jogo sob o `mutex_` e lê os contadores dos semáforos logo em seguida, então o painel é uma leitura ao vivo, não um retrato atômico.
 
 ![Barras de paciência sob as cadeiras de espera](docs/paciencia.png)
 
