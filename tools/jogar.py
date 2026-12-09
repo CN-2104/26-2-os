@@ -24,8 +24,10 @@ import pyte
 from pyte import graphics as pyte_g
 from pyte import modes as pyte_mo
 
-COLS = 80
-ROWS = 24
+# Tamanho do terminal virtual (padrão 80x24, o mínimo do jogo).
+# JOGAR_COLS/JOGAR_ROWS testam o layout em terminais maiores.
+COLS = int(os.environ.get("JOGAR_COLS", "80"))
+ROWS = int(os.environ.get("JOGAR_ROWS", "24"))
 
 KEY_MAP = {
     "ENTER": "\r",
