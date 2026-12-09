@@ -192,7 +192,7 @@ def render_html_to_png(
         return None
 
     if cols is None or rows is None:
-        grade = re.search(r'data-cols="(\d+)" data-rows="(\d+)"', html_path.read_text())
+        grade = re.search(r'data-cols="(\d+)" data-rows="(\d+)"', html_path.read_text(encoding="utf-8"))
         cols, rows = (int(grade[1]), int(grade[2])) if grade else (80, 24)
     width = max(320, cols * CELL_WIDTH + 44)
     height = max(200, rows * CELL_HEIGHT + 36)

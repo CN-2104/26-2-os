@@ -93,6 +93,23 @@ class ScreenDim(pyte.Screen):
         reverse = pyte_mo.DECSCNM in self.mode
         return CharDim(data=" ", fg="default", bg="default", reverse=reverse)
 
+    def erase_in_display(self, how: int = 0, *args: Any, **kwargs: Any) -> None:
+        # O pyte só apaga as células que já existem na linha. Linhas nunca
+        # escritas ficavam sem a cor de fundo que o ncurses manda no ED.
+        if how == 0:
+            linhas = range(self.cursor.y + 1, self.lines)
+        elif how == 1:
+            linhas = range(self.cursor.y)
+        else:
+            linhas = range(self.lines)
+        self.dirty.update(linhas)
+        for y in linhas:
+            linha = self.buffer[y]
+            for x in range(self.columns):
+                linha[x] = self.cursor.attrs
+        if how in (0, 1):
+            self.erase_in_line(how)
+
     def select_graphic_rendition(self, *attrs: int) -> None:
         if not attrs or attrs == (0,):
             self.cursor.attrs = self.default_char
@@ -257,11 +274,27 @@ class Driver:
             self.screen, self.out_dir / name, title=f"Barbearia do Sono - {name}"
         )
 
+    def cut_sequences(self) -> list[list[Any]]:
+        # A sequência do corte aparece como "A S D ...": teclas separadas por um espaço.
+        sequencias = []
+        for y in range(self.screen.lines):
+            row = self.screen.buffer[y]
+            texto = "".join((row[x].data or " ")[0] for x in range(self.screen.columns))
+            for m in re.finditer(r"(?<!\S)[ASD](?: [ASD])+(?!\S)", texto):
+                sequencias.append([row[x] for x in range(m.start(), m.end(), 2)])
+        return sequencias
+
     def next_cut_key(self) -> str | None:
         # Só a próxima tecla do corte é sublinhada, inclusive no painel Tab.
-        for row in self.screen.buffer.values():
-            for cell in row.values():
-                if cell.data in ("A", "S", "D") and cell.underscore and not cell.reverse:
+        sequencias = self.cut_sequences()
+        for teclas in sequencias:
+            for cell in teclas:
+                if cell.underscore and not cell.reverse:
+                    return cell.data.lower()
+        # Terminal sem sublinhado: a primeira tecla visível ainda sem reverso.
+        for teclas in sequencias:
+            for cell in teclas:
+                if not cell.reverse:
                     return cell.data.lower()
         return None
 
