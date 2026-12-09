@@ -25,7 +25,7 @@ Na montagem, não corte:
 
 | # | Cena | Quem | Tempo |
 |---|---|---|---|
-| 1 | Abertura | Todos | 1:10 |
+| 1 | Abertura | Todos | 1:45 |
 | 2 | O jogo e as regras | Arthur Martins | 0:45 |
 | 3 | Jogando um dia | Christyan | 1:40 |
 | 4 | Mapa das threads | Arthur Santana | 1:00 |
@@ -35,21 +35,21 @@ Na montagem, não corte:
 | 8 | Paciência: down com prazo | Giovanna | 1:10 |
 | 9 | Modo demonstração: contar e sentar separados | Arthur Martins | 0:55 |
 | 10 | Instalação, testes, manual e despedida | Arthur Martins e todos | 0:50 |
-| | **Total** | | **~12:25** |
+| | **Total** | | **~13:00** |
 
 ---
 
-## 1. Abertura (Todos, 1:10)
+## 1. Abertura (Todos, 1:45)
 
 **Tela:** menu do jogo (`./barbearia`) parado, com as quatro câmeras visíveis.
 
-**Arthur Martins:** "Oi! Esse é o nosso trabalho de Sistemas Operacionais I, com a professora Kalinka: a Barbearia do Sono, um jogo em C++ feito com threads e semáforos. A ideia do jogo e como usar as threads e os semáforos nele, a gente discutiu junto, presencialmente, a partir do storyboard. Depois cada um ficou com uma parte."
+**Arthur Martins:** "Oi! Esse é o nosso trabalho de Sistemas Operacionais I, com a professora Kalinka: a Barbearia do Sono, um jogo em C++ feito com threads e semáforos. A ideia geral do jogo e o uso das threads e dos semáforos, a gente discutiu junto, presencialmente, a partir do storyboard. Depois cada um ficou com uma parte."
 
-**Cada um, em uma frase:**
-- "Eu sou o Arthur Santana. Eu escrevi a primeira versão do jogo: as threads, os semáforos do barbeiro sonolento e a tela."
-- "Eu sou o Christyan. Eu levantei as opções de jogo com storyboard e o plano. Depois fiz as melhorias de sincronização, como a paciência e o painel do Tab, os testes automáticos e o manual."
-- "Eu sou o Arthur Martins. Eu testei a instalação no Linux, montei este vídeo e preparei a entrega."
-- "Eu sou a Giovanna. Eu testei e ajustei o jogo no Windows, pelo WSL, e fiz a revisão geral do manual e do roteiro."
+**Cada um, em primeira pessoa:**
+- "Eu sou o Arthur Santana. Eu escrevi a primeira versão do jogo, com as threads da porta, dos clientes, dos barbeiros, da entrada e do desenho, os semáforos do barbeiro sonolento, a tela em ncurses e o modo demonstração."
+- "Eu sou o Christyan. Eu levantei as opções de jogo com storyboard e o plano de melhorias, e fiz as melhorias de sincronização: o fim do dia com prazo, a paciência dos clientes, o semáforo saiu, o painel do Tab e a correção das setas. Também fiz os testes automáticos com ThreadSanitizer, o manual em LaTeX e o roteiro deste vídeo."
+- "Eu sou a Giovanna. Eu testei o jogo no Windows, pelo WSL, e escrevi o passo a passo de Windows no manual e no README. Também fiz a revisão geral do manual e do roteiro, ensaiei as cenas do jogo e coloquei o link do vídeo na documentação."
+- "Eu sou o Arthur Martins. Eu testei a instalação do zero no Linux, montei e editei este vídeo e preparei a entrega."
 
 ---
 
