@@ -175,14 +175,14 @@ constexpr std::string_view balcao[] = {
     "mmmmmmmmmmm",
 };
 constexpr std::string_view caixa[] = {
-    "....d**d..",
-    "....dNNdm.",
-    "...dddddm.",
-    "..dCdCdQm.",
-    ".dCdCdCdm.",
-    "dddddddddm",
-    "mQQQ*QQQmm",
-    "mmmmmmmmmm",
+    "..ddddd...",
+    "..dNNNd...",
+    "...ddd....",
+    ".ddddddd.*",
+    ".dCdCdCdMM",
+    "mmmmmmmmm.",
+    "mQQQ*QQQm.",
+    "mmmmmmmmm.",
 };
 constexpr std::string_view tesoura[] = {
     ".dd.......",
@@ -317,8 +317,8 @@ struct ParCor {
 };
 
 // Par de uma célula com o pixel de cima e o de baixo. {PADRAO, PADRAO}: nada
-// a desenhar. A cor maior vai sempre na frente: ▀, ▄, █ e o espaço
-// cobrem as quatro situações, então cada dupla de cores gasta um par só.
+// a desenhar. A cor maior vai sempre na frente: ▀, ▄ e espaço (normal ou com
+// A_REVERSE) cobrem as quatro situações, então cada dupla gasta um par só.
 constexpr ParCor parCelula(short cima, short baixo, short fundo) {
     if (cima == baixo) {
         if (cima == fundo) return {PADRAO, PADRAO};
@@ -429,8 +429,12 @@ short par(short frente, short fundo) {
 void celula(int y, int x, short cima, short baixo, short fundo) {
     const auto [frente, fundoPar] = parCelula(cima, baixo, fundo);
     if (frente == PADRAO) return;
-    attrset(estilo(frente, fundoPar));
-    const char* glifo = cima == baixo ? (cima == frente ? "█" : " ") : cima == frente ? "▀" : "▄";
+    // Célula cheia usa espaço (com A_REVERSE quando a cor está na frente) em vez
+    // de "█", que pode deixar frestas horizontais dependendo da fonte/entrelinha.
+    const bool cheia = cima == baixo;
+    const attr_t extra = cheia && cima == frente ? A_REVERSE : A_NORMAL;
+    attrset(estilo(frente, fundoPar, extra));
+    const char* glifo = cheia ? " " : cima == frente ? "▀" : "▄";
     mvaddstr(y, x, glifo);
 }
 
@@ -464,7 +468,7 @@ void iniciarCores() {
     const int limite = colorido ? std::min(COLOR_PAIRS - 1, PAIR_NUMBER(A_COLOR)) : 0;
     xterm = colorido && COLORS >= 256 && limite >= paleta256.tamanho;
     utf8 = cabeEmUmaColuna("é");
-    blocos = xterm && utf8 && cabeEmUmaColuna("▀") && cabeEmUmaColuna("▄") && cabeEmUmaColuna("█");
+    blocos = xterm && utf8 && cabeEmUmaColuna("▀") && cabeEmUmaColuna("▄");
     corPadrao = colorido && use_default_colors() == OK;
     paresBasicos = {};
     proximoBasico = 1;

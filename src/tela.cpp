@@ -853,8 +853,10 @@ int Tela::fimDoDia(const ResultadoDia& r) {
             const int comeco = y + 5;
             faixa(l, {comeco, x + recuo, 1, larguraColuna}, "BALANÇO");
             faixa(l, {comeco, meio + recuo, 1, larguraColuna}, "LOJA");
-            objeto(l, comeco + 2, x + w / 4 - 5 * escala, Objeto::Caixa, escala, PAINEL);
-            objeto(l, comeco + 2, meio + w / 4 - 5 * escala, Objeto::Tesoura, escala, PAINEL);
+            objeto(l, comeco + 2, x + w / 4 - sprites::largura(Objeto::Caixa) * escala / 2,
+                   Objeto::Caixa, escala, PAINEL);
+            objeto(l, comeco + 2, meio + w / 4 - sprites::largura(Objeto::Tesoura) * escala / 2,
+                   Objeto::Tesoura, escala, PAINEL);
 
             // Uma linha livre entre os ícones e o texto.
             const int texto = comeco + 3 + sprites::ALT_OBJETO * escala;
