@@ -203,15 +203,15 @@ class Driver:
     def screen_text(self) -> str:
         return "\n".join(self.screen.display)
 
-    def pump(self, duration: float) -> None:
+    def pump(self, duration: float, *, parar_quando_ocioso: bool = False) -> None:
         deadline = time.monotonic() + max(0.0, duration)
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0 and duration > 0:
                 break
-            timeout = min(0.05, max(0.0, remaining))
+            timeout = min(0.015 if parar_quando_ocioso else 0.05, max(0.0, remaining))
             if self.eof:
-                if remaining > 0:
+                if remaining > 0 and not parar_quando_ocioso:
                     time.sleep(timeout)
                     continue
                 break
@@ -230,6 +230,8 @@ class Driver:
                     self.eof = True
                     continue
                 self.stream.feed(data)
+            elif parar_quando_ocioso:
+                break
             if duration <= 0:
                 break
 
@@ -242,12 +244,15 @@ class Driver:
             self.eof = True
 
     def snap(self, name: str) -> Path:
+        self.pump(0.15, parar_quando_ocioso=True)
         path = self.out_dir / f"{name}.txt"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(self.screen_text() + "\n", encoding="utf-8")
         return path
 
     def png(self, name: str) -> tuple[Path, Path | None]:
+        # O ncurses pode mandar um mesmo redesenho em várias escritas no pty.
+        self.pump(0.15, parar_quando_ocioso=True)
         return self.tela_png.save_screen_png(
             self.screen, self.out_dir / name, title=f"Barbearia do Sono - {name}"
         )

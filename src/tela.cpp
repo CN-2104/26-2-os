@@ -599,7 +599,6 @@ Tela::Tela() {
 Tela::~Tela() { endwin(); }
 
 int Tela::esperarTecla() {
-    flushinp();
     int c;
     do {
         c = lerTecla();
@@ -650,6 +649,7 @@ void Tela::manual() {
         {"", TEXTO},
         {"[qualquer tecla] voltar", CINZA},
     };
+    flushinp();
     while (true) {
         const auto l = layout();
         if (prepararQuadro(l)) {
@@ -684,6 +684,7 @@ void Tela::desenharDia(const Quadro& q) {
 }
 
 int Tela::fimDoDia(const ResultadoDia& r) {
+    flushinp();
     while (true) {
         const auto l = layout();
         if (prepararQuadro(l)) {
@@ -741,6 +742,7 @@ int Tela::fimDoDia(const ResultadoDia& r) {
 }
 
 void Tela::derrota(const ResultadoDia& r) {
+    flushinp();
     while (true) {
         const auto l = layout();
         if (prepararQuadro(l)) {
