@@ -32,11 +32,13 @@
 
 Você controla o barbeiro principal. Sem clientes, a sua thread dorme em um semáforo. Quando clientes chegam e encontram todas as cadeiras de espera ocupadas, eles vão embora e a barbearia perde reputação. Durante a partida, você acompanha em tempo real os eventos das threads e o estado dos semáforos na base da tela.
 
+O vídeo de apresentação do grupo, com o jogo sendo jogado e a explicação do código das threads e dos semáforos, está em: **[inserir link do vídeo]**.
+
 ---
 
 ## 2. Instalação e execução
 
-O jogo tem Linux como plataforma oficial, funciona nativamente no macOS e roda no Windows pelo WSL.
+O jogo tem Linux como plataforma oficial, funciona nativamente no macOS e roda no Windows pelo WSL (passo a passo na seção 2.3).
 
 ### 2.1. Pré-requisitos
 
@@ -70,7 +72,48 @@ xcode-select --install
 
 No macOS, a ncurses já vem no sistema operacional e o `Makefile` usa `-lncurses` automaticamente.
 
-### 2.3. Conferir o ambiente antes de compilar
+### 2.3. Windows: instalação passo a passo pelo WSL
+
+O jogo usa chamadas POSIX (`poll()` e `read()` no terminal) e a ncurses, que não existem no Windows nativo. No Windows ele roda pelo WSL (*Windows Subsystem for Linux*), que executa um Ubuntu dentro do próprio Windows.
+
+1. **Instalar o WSL (uma vez só).** No PowerShell aberto como administrador, execute o comando abaixo e reinicie o computador quando ele pedir:
+
+   ```powershell
+   wsl --install
+   ```
+
+2. **Abrir o Ubuntu.** No menu Iniciar, abra o aplicativo **Ubuntu**. Na primeira vez ele pede para criar um usuário e uma senha do Linux, que é a senha usada pelo `sudo`.
+
+3. **Instalar o compilador e a ncurses**, no terminal do Ubuntu:
+
+   ```sh
+   sudo apt update
+   sudo apt install build-essential libncurses-dev pkg-config git
+   ```
+
+4. **Obter o código.** Há duas opções:
+   - baixar o repositório direto no Ubuntu:
+
+     ```sh
+     git clone https://github.com/arthursantana-dev/26-2-os.git
+     cd 26-2-os
+     ```
+
+   - ou usar uma pasta que já está no Windows. O disco `C:` aparece no Ubuntu como `/mnt/c`; use aspas se o caminho tiver espaços:
+
+     ```sh
+     cd "/mnt/c/Users/SEU_USUARIO/Downloads/26-2-os"
+     ```
+
+5. **Compilar e jogar:**
+
+   ```sh
+   make run
+   ```
+
+Use o **Windows Terminal** (padrão no Windows 11), que já trabalha em UTF-8, com a janela em pelo menos 80x24 caracteres (seção 2.7).
+
+### 2.4. Conferir o ambiente antes de compilar
 
 Verifique se o compilador suporta C++20:
 
@@ -86,7 +129,7 @@ pkg-config --libs ncursesw
 
 A saída esperada inclui `-lncursesw`. Se `pkg-config` não estiver instalado, o `Makefile` tenta ligar com `-lncursesw` diretamente.
 
-### 2.4. Compilar e rodar
+### 2.5. Compilar e rodar
 
 Na raiz do repositório:
 
@@ -103,7 +146,7 @@ make demo     # compila e inicia com o modo demonstração ligado
 make clean    # remove arquivos temporários e executáveis
 ```
 
-### 2.5. Opções de linha de comando
+### 2.6. Opções de linha de comando
 
 O executável aceita duas opções (definidas em `src/main.cpp`, função `lerOpcoes`):
 
@@ -112,13 +155,13 @@ O executável aceita duas opções (definidas em `src/main.cpp`, função `lerOp
 | `--demo` | desligado | Inicia o jogo com o modo demonstração ativado (mutex das cadeiras dividido). |
 | `--dia SEGUNDOS` | `60` | Define por quantos segundos a porta fica aberta em cada dia. Ex.: `./barbearia --dia 20`. |
 
-### 2.6. Requisitos do terminal
+### 2.7. Requisitos do terminal
 
 O jogo desenha em uma área centralizada de **80 colunas por 24 linhas** (`src/tela.cpp`). Se a janela for menor, aparece a mensagem `"Aumente o terminal para pelo menos 80x24."`.
 
 O terminal também precisa estar em **UTF-8** (`std::setlocale(LC_ALL, "")` em `Tela::Tela()`), para exibir acentos, setas (`←`), bordas das caixas e os marcadores `■` e `□` da faixa de semáforos.
 
-### 2.7. Verificação de corridas de memória (opcional)
+### 2.8. Verificação de corridas de memória (opcional)
 
 Para compilar com ThreadSanitizer durante testes:
 
@@ -400,7 +443,7 @@ Cada argumento abaixo pode ser conferido em `src/dia.cpp`.
 - **Cada cliente encontra exatamente um barbeiro.** O barbeiro passa para `Chamando` e faz `up(barbeiros)` na mesma região crítica. O cliente, já com a ficha de `barbeiros`, escolhe dentro do `mutex_` um barbeiro em `Chamando` ainda sem cliente e grava o seu `id` nele. O número de barbeiros nesse estado é igual às fichas em `barbeiros` mais os clientes que já pegaram uma ficha e ainda não escolheram; então a busca nunca falha e dois clientes nunca escolhem o mesmo barbeiro. Daí em diante o par usa só os semáforos daquele barbeiro.
 - **Todo `join` termina.** Toda espera entre threads usa `down(cancelar)` ou `down` com prazo e confere `cancelar_` a cada 50 ms. A única espera sem prazo é a do `mutex_`, que só fica travado em trechos curtos e sem bloqueio (primeiro item).
 
-**Como verificamos.** Além do raciocínio acima, o jogo foi testado com o ThreadSanitizer (`make tsan`, seção 2.7) e com os cinco cenários automáticos de `tools/cenarios.sh` (dia normal cortando, menu e manual, modo demonstração, `Q` no meio do dia e porta fechada sem ninguém cortar). Os cenários rodam o binário com ThreadSanitizer num terminal virtual e falham se houver relatório de corrida ou se o jogo não fechar em até 3 s no fim do roteiro (o que pegaria um `join` travado). Eles rodam no GitHub Actions a cada push e passam sem nenhum relatório.
+**Como verificamos.** Além do raciocínio acima, o jogo foi testado com o ThreadSanitizer (`make tsan`, seção 2.8) e com os cinco cenários automáticos de `tools/cenarios.sh` (dia normal cortando, menu e manual, modo demonstração, `Q` no meio do dia e porta fechada sem ninguém cortar). Os cenários rodam o binário com ThreadSanitizer num terminal virtual e falham se houver relatório de corrida ou se o jogo não fechar em até 3 s no fim do roteiro (o que pegaria um `join` travado). Eles rodam no GitHub Actions a cada push e passam sem nenhum relatório.
 
 ---
 

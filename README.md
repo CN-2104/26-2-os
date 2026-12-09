@@ -5,6 +5,8 @@ Jogo de terminal para o trabalho prático de SSC0140 Sistemas Operacionais I.
 Sem cliente, você dorme. Com as cadeiras de espera cheias, o próximo cliente
 dá meia-volta e a barbearia perde reputação.
 
+Vídeo de apresentação: **[inserir link do vídeo]**
+
 ## Compilar e jogar
 
 Requisitos: compilador com C++20 (GCC 11+ ou Clang 14+), `make` e ncurses.
@@ -20,6 +22,9 @@ sudo dnf install gcc-c++ make ncurses-devel
 # macOS (ncurses já vem no sistema)
 xcode-select --install
 ```
+
+No Windows, o jogo roda pelo WSL: `wsl --install` no PowerShell (como
+administrador), depois os comandos do Ubuntu acima no aplicativo Ubuntu. O passo a passo está na seção 2.3 do manual.
 
 ```sh
 make          # gera ./barbearia
