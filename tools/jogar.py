@@ -24,8 +24,10 @@ import pyte
 from pyte import graphics as pyte_g
 from pyte import modes as pyte_mo
 
-COLS = 80
-ROWS = 24
+# Tamanho do terminal virtual (padrão 80x24, o mínimo do jogo).
+# JOGAR_COLS/JOGAR_ROWS testam o layout em terminais maiores.
+COLS = int(os.environ.get("JOGAR_COLS", "80"))
+ROWS = int(os.environ.get("JOGAR_ROWS", "24"))
 
 KEY_MAP = {
     "ENTER": "\r",
@@ -90,6 +92,23 @@ class ScreenDim(pyte.Screen):
     def default_char(self) -> CharDim:
         reverse = pyte_mo.DECSCNM in self.mode
         return CharDim(data=" ", fg="default", bg="default", reverse=reverse)
+
+    def erase_in_display(self, how: int = 0, *args: Any, **kwargs: Any) -> None:
+        # O pyte só apaga as células que já existem na linha. Linhas nunca
+        # escritas ficavam sem a cor de fundo que o ncurses manda no ED.
+        if how == 0:
+            linhas = range(self.cursor.y + 1, self.lines)
+        elif how == 1:
+            linhas = range(self.cursor.y)
+        else:
+            linhas = range(self.lines)
+        self.dirty.update(linhas)
+        for y in linhas:
+            linha = self.buffer[y]
+            for x in range(self.columns):
+                linha[x] = self.cursor.attrs
+        if how in (0, 1):
+            self.erase_in_line(how)
 
     def select_graphic_rendition(self, *attrs: int) -> None:
         if not attrs or attrs == (0,):
@@ -180,7 +199,7 @@ class Driver:
 
         loc = choose_utf8_locale()
         env = os.environ.copy()
-        env["TERM"] = "xterm-256color"
+        env["TERM"] = os.environ.get("JOGAR_TERM", "xterm-256color")
         env["LANG"] = loc
         env["LC_ALL"] = loc
         env["NCURSES_NO_UTF8_ACS"] = "1"
@@ -201,15 +220,15 @@ class Driver:
     def screen_text(self) -> str:
         return "\n".join(self.screen.display)
 
-    def pump(self, duration: float) -> None:
+    def pump(self, duration: float, *, parar_quando_ocioso: bool = False) -> None:
         deadline = time.monotonic() + max(0.0, duration)
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0 and duration > 0:
                 break
-            timeout = min(0.05, max(0.0, remaining))
+            timeout = min(0.015 if parar_quando_ocioso else 0.05, max(0.0, remaining))
             if self.eof:
-                if remaining > 0:
+                if remaining > 0 and not parar_quando_ocioso:
                     time.sleep(timeout)
                     continue
                 break
@@ -228,6 +247,8 @@ class Driver:
                     self.eof = True
                     continue
                 self.stream.feed(data)
+            elif parar_quando_ocioso:
+                break
             if duration <= 0:
                 break
 
@@ -240,30 +261,41 @@ class Driver:
             self.eof = True
 
     def snap(self, name: str) -> Path:
+        self.pump(0.15, parar_quando_ocioso=True)
         path = self.out_dir / f"{name}.txt"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(self.screen_text() + "\n", encoding="utf-8")
         return path
 
     def png(self, name: str) -> tuple[Path, Path | None]:
+        # O ncurses pode mandar um mesmo redesenho em várias escritas no pty.
+        self.pump(0.15, parar_quando_ocioso=True)
         return self.tela_png.save_screen_png(
             self.screen, self.out_dir / name, title=f"Barbearia do Sono - {name}"
         )
 
+    def cut_sequences(self) -> list[list[Any]]:
+        # A sequência do corte aparece como "A S D ...": teclas separadas por um espaço.
+        sequencias = []
+        for y in range(self.screen.lines):
+            row = self.screen.buffer[y]
+            texto = "".join((row[x].data or " ")[0] for x in range(self.screen.columns))
+            for m in re.finditer(r"(?<!\S)[ASD](?: [ASD])+(?!\S)", texto):
+                sequencias.append([row[x] for x in range(m.start(), m.end(), 2)])
+        return sequencias
+
     def next_cut_key(self) -> str | None:
-        if "cortando" not in self.screen.display[8][32:44]:
-            return None
-        row = self.screen.buffer[9]
-        # A próxima tecla a apertar aparece sublinhada (A_UNDERLINE) em src/tela.cpp.
-        for x in range(32, 44):
-            cell = row[x]
-            if cell.data in "ASD" and cell.underscore:
-                return cell.data.lower()
-        # Fallback: primeira tecla ainda não confirmada (sem A_REVERSE).
-        for x in range(32, 44):
-            cell = row[x]
-            if cell.data in "ASD" and not cell.reverse:
-                return cell.data.lower()
+        # Só a próxima tecla do corte é sublinhada, inclusive no painel Tab.
+        sequencias = self.cut_sequences()
+        for teclas in sequencias:
+            for cell in teclas:
+                if cell.underscore and not cell.reverse:
+                    return cell.data.lower()
+        # Terminal sem sublinhado: a primeira tecla visível ainda sem reverso.
+        for teclas in sequencias:
+            for cell in teclas:
+                if not cell.reverse:
+                    return cell.data.lower()
         return None
 
     def auto_cut(self, duration: float) -> None:

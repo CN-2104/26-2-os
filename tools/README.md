@@ -53,6 +53,10 @@ No macOS (se `pyte` não estiver globalmente no `python3 -I`), troque `python3 -
 
 Cada `png NOME` grava `NOME.html` e, se o Chrome/Chromium estiver disponível, `NOME.png` no diretório de saída (é possível definir `CHROME=/caminho/para/chrome` para escolher o binário).
 
+Use `JOGAR_COLS=120 JOGAR_ROWS=36` para capturar o layout amplo. Por padrão
+o driver usa `xterm-256color`. Use `JOGAR_TERM=xterm` para testar as 8 cores
+ou `JOGAR_TERM=vt100` para testar sem cores.
+
 Comandos aceitos por `tools/jogar.py`:
 - `wait S` — aguarda `S` segundos drenando o terminal.
 - `key TECLA` — envia tecla (`ENTER`, `SPACE`, `ESC`, `TAB` ou caractere literal).
