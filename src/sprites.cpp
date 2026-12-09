@@ -45,21 +45,21 @@ using Bitmap = std::span<const std::string_view>;
 constexpr std::string_view dormindo[] = {
     "...ggg.........",
     "..gHHHH........",
-    ".RgHiiHH.......",
-    ".RR.Hss.AA.....",
-    "..RR.BAAAApp...",
+    ".RgHHiHH.......",
+    ".RRrHssAA......",
+    "..RRcAAAApp....",
     "..rRMAAAHHpp...",
-    "...rRRBBBBp....",
-    "....rrrMMM.....",
+    "...rRRBBBBppp..",
+    "....rrrMMM..p..",
     ".......M.......",
     ".....mMMMMm....",
 };
 constexpr std::string_view chamando[] = {
-    "..gggg...HH....",
-    "..gHHH..HHH....",
-    "..gHiHH.AH.....",
-    ".g.HHs.AA..RR..",
-    "..cAAAAB..RRr..",
+    "..gggg....HH...",
+    "..gHHH...AHH...",
+    "..gHiHH..AA....",
+    "..gHss..AA.RR..",
+    "..AAAcAB..RRr..",
     "..AAAAB..MRRr..",
     "..AAABB..RRrr..",
     "..pppp...rMMr..",
@@ -70,79 +70,79 @@ constexpr std::string_view cortando[] = {
     "..gggg.........",
     "..gHHH....L.L..",
     "..gHiHH....L...",
-    "..sHssAAHHLLof.",
-    "..cAAAAB.R.fhh.",
-    "..AAAAB..R.shh.",
-    "..AAAB..MRcCCr.",
-    "..pppp...rcCCr.",
+    "..gHssAAHHM.ff.",
+    "..AAAcAB.Rrffhh",
+    "..AAAAB..Rrfhih",
+    "..AAAB..MRrCCCC",
+    "..pppp...rrCCr.",
     "..p..p.....M...",
     ".pp..pp..mMMMmm",
 };
 constexpr std::string_view cortandoMao[] = {
     "..gggg.........",
-    "..gHHH.........",
-    "..gHiHH....LL..",
-    "..sHssAAHHL.of.",
-    "..cAAAAB.R.fhh.",
-    "..AAAAB..R.shh.",
-    "..AAAB..MRcCCr.",
-    "..pppp...rcCCr.",
+    "..gHHH.....L...",
+    "..gHiHH...ML...",
+    "..gHssAAHHM.ff.",
+    "..AAAcAB.Rrffhh",
+    "..AAAAB..Rrfhih",
+    "..AAAB..MRrCCCC",
+    "..pppp...rrCCr.",
     "..p..p.....M...",
     ".pp..pp..mMMMmm",
 };
 constexpr std::string_view cadeira[] = {
     ".mmmmm.",
     ".mrrrm.",
-    "dmRRRmd",
-    "drtttrd",
+    ".mrrrm.",
+    "QQtttQQ",
     ".mmmmm.",
     ".m...m.",
 };
 constexpr std::string_view sentado[] = {
-    "..ooo..",
-    ".offfh.",
-    ".fhihs.",
-    "dmvvvmd",
+    "..fff..",
+    ".fhhhf.",
+    ".hihih.",
+    "QmhhhmQ",
     ".mvvvm.",
-    ".m...m.",
+    ".mvvvm.",
 };
 constexpr std::string_view sobreposto[] = {
-    ".oo....",
-    "off.oo.",
-    ".hhooKk",
-    ".vvosh.",
-    "dmvowwd",
+    "fff.KKK",
+    "ihi.kik",
+    "vvvowww",
+    "QvvowwQ",
+    ".mvowm.",
     ".m...m.",
 };
 constexpr std::string_view portaAberta[] = {
-    "dddddddd",
-    "mUUUUmdm",
-    "mUUUuQdm",
-    "mUUUmQdm",
-    "mUUum*dm",
-    "mUUmQQdm",
-    "mUumQQdm",
-    "QddddddQ",
+    "mmmmmmmm",
+    "mUUUUQQm",
+    "mUUUuQQm",
+    "mUUUmQQm",
+    "mUUumQ*m",
+    "mUUmQQQm",
+    "mUumQQQm",
+    "mmmmmmmm",
 };
 constexpr std::string_view portaFechada[] = {
-    "dddddddd",
+    "mmmmmmmm",
     "mQQQQQQm",
-    "mQLEEQdm",
-    "mQETEQdm",
+    "mQLEETQm",
+    "mQETEEQm",
     "mQQQQQ*m",
-    "mQ!I!Qdm",
-    "mQdQdQQm",
-    "QddddddQ",
+    "mQQQQQQm",
+    "mQQQQQQm",
+    "mmmmmmmm",
 };
 constexpr std::string_view portaTrancada[] = {
-    "dddddddd",
-    "mQQQQQQm",
-    "mQdEEdQm",
-    "mQQddQQm",
-    "mQQddQ*m",
-    "mQdQQdQm",
-    "mQQQQQQm",
-    "QddddddQ",
+    "mmmmmmmm",
+    "m!QQQQ!m",
+    "mQ!EE!Qm",
+    "mQQ!!QQm",
+    "mQQ!!Q*m",
+    "mQ!QQ!Qm",
+    "m!QQQQ!m",
+    "mmmmmmmm",
 };
 constexpr std::string_view espelho[] = {
     "...*...",
@@ -269,8 +269,7 @@ constexpr short pixel(char c, short fundo, const Tintura& t) {
         case 'U': return TEXTO;
         case 'u': return 223;
         case 'N': return VERDE;
-        case '!': return 160;
-        case 'I': return TEXTO;
+        case '!': return 196;
         // Estofado, planta e tecido.
         case 'r': return 131;
         case 'R': return 88;
@@ -283,7 +282,7 @@ constexpr short pixel(char c, short fundo, const Tintura& t) {
         // Personagens. H é sempre a pele do barbeiro.
         case 'g': return 94;
         case 'i': return 236;
-        case 'p': return 238;
+        case 'p': return 60;
         case 'H': return 223;
         case 'A': return t.avental;
         case 'B': return t.sombra;
@@ -525,11 +524,12 @@ void objeto(int y, int x, Objeto qual, int escala, Cor fundo) {
     if (!pixelArt()) {
         constexpr std::string_view aberta[] = {"+---+", "| / |", "|/  |", "+---+"};
         constexpr std::string_view fechada[] = {"+---+", "|###|", "|##o|", "+---+"};
+        constexpr std::string_view trancada[] = {"+---+", "|x X|", "|X x|", "+---+"};
         constexpr std::string_view moeda[] = {" [R$]"};
         constexpr std::string_view lamina[] = {"  8<"};
         switch (qual) {
             case Objeto::PortaAberta: desenhoSimples(y, x, aberta, escala, AMARELO, fundo); break;
-            case Objeto::PortaTrancada:
+            case Objeto::PortaTrancada: desenhoSimples(y, x, trancada, escala, VERMELHO, fundo); break;
             case Objeto::PortaFechada: desenhoSimples(y, x, fechada, escala, VERMELHO, fundo); break;
             case Objeto::Caixa: desenhoSimples(y, x, moeda, escala, AMARELO, fundo); break;
             case Objeto::Tesoura: desenhoSimples(y, x, lamina, escala, AMARELO, fundo); break;
