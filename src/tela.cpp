@@ -35,9 +35,11 @@ Layout layout() {
     const int w = std::min(COLS, amplo ? 160 : 119);
     const int h = std::min(LINES, amplo ? 45 : 35);
     const int alto = amplo ? 4 : 2;
-    const int alturaLog = std::clamp(h - 21, 3, 5);
+    // Faixa e as quatro últimas ações: é no log que se lê o protocolo.
+    const int alturaLog = 5;
     const int log = h - alturaLog - 2;
-    const int meio = log - (amplo ? 9 : 7);
+    const int espera = amplo ? (h >= 38 ? 9 : 8) : std::clamp(h - 19, 5, 7);
+    const int meio = log - espera;
     const int porta = amplo ? 27 + (w - 120) / 8 : 17;
     const int numeros = amplo ? 29 + (w - 120) / 4 : 25;
     return {w, h, (COLS - w) / 2, (LINES - h) / 2, amplo,
@@ -185,8 +187,10 @@ void cabecalho(const Layout& l, const Quadro& q) {
     const int altura = l.amplo ? 3 : 2;
     const Cor fundo = PINHO;
     preencher(l, {0, 0, altura, l.w}, fundo);
-    sprites::poste(l.oy, l.ox + 2, altura - (e.demo ? 1 : 0), fase(q.agora, 150ms, 6), fundo);
-    constexpr int inicio = 7;
+    // Com a faixa da demonstração o poste teria uma linha só: some.
+    const int alturaPoste = altura - (e.demo ? 1 : 0);
+    if (alturaPoste >= 2) sprites::poste(l.oy, l.ox + 2, alturaPoste, fase(q.agora, 150ms, 6), fundo);
+    const int inicio = alturaPoste >= 2 ? 7 : 2;
     const int fim = l.w - 2;
     const std::string placar = "caixa R$ " + std::to_string(e.prog.caixa) +
                                (l.amplo ? "  ·  dia " : " · dia ") + std::to_string(e.prog.dia);
@@ -224,11 +228,12 @@ void desenharPorta(const Layout& l, const Estado& e) {
     const int escala = l.amplo ? 2 : 1;
     const auto porta = e.portaAberta ? Objeto::PortaAberta : Objeto::PortaFechada;
     const int altura = sprites::ALT_OBJETO * escala;
-    const int vagas = std::min(6, a.h - altura - 1 - (l.amplo ? 1 : 0));
-    const int y = a.y + std::max(1, (a.h - altura - vagas) / 2);
+    // Uma linha livre acima e abaixo da porta; o resto vai para as saídas.
+    const int vagas = std::min(6, a.h - altura - 3);
+    const int y = a.y + std::max(2, (a.h - altura - vagas) / 2);
     objeto(l, y, a.x + (a.w - sprites::largura(porta) * escala) / 2, porta, escala, PAINEL);
 
-    const int inicio = y + altura + (l.amplo ? 1 : 0);
+    const int inicio = y + altura + 1;
     const int recuo = l.amplo ? 3 : 1;
     int linha = inicio;
     for (auto it = e.saidas.rbegin(); it != e.saidas.rend() && linha < inicio + vagas; ++it) {
@@ -373,8 +378,13 @@ void desenharEspera(const Layout& l, const Quadro& q) {
     faixa(l, a, "CADEIRAS DE ESPERA");
     const int n = static_cast<int>(e.cadeiras.size());
     direita(l, a.y, a.x + a.w - 2, std::to_string(e.esperando) + " na fila", CINZA, PAREDE);
-    const int escala = l.amplo && n > 0 && a.w / n >= 2 * sprites::LARG_ESPERA + 2 ? 2 : 1;
-    const int rotulo = a.y + a.h - 2;
+    const int escala = l.amplo && n > 0 && a.w / n >= 2 * sprites::LARG_ESPERA + 2 &&
+                       a.h >= 2 * sprites::ALT_ESPERA + 2 ? 2 : 1;
+    // Faixa, sprite e rótulo. A sobra vira respiro sob a faixa e, no
+    // compacto, uma linha para a barra que não coube ao lado do rótulo.
+    const int sobra = a.h - 2 - sprites::ALT_ESPERA * escala;
+    const bool linhaExtra = sobra >= 2 || (sobra == 1 && !l.amplo);
+    const int rotulo = a.y + a.h - 1 - (linhaExtra ? 1 : 0);
     const int ySprite = rotulo - sprites::ALT_ESPERA * escala;
     const double totalPac = std::chrono::duration<double>(q.paciencia).count();
 
@@ -422,7 +432,7 @@ void desenharEspera(const Layout& l, const Quadro& q) {
             barra(l, rotulo, pos + etiqueta + 1, tam, frac, cor, fundo);
         } else {
             centro(l, rotulo, x, w, cliente, TEXTO, conflito ? ALERTA : fundo, destaque);
-            barra(l, rotulo + 1, meio - tam / 2, tam, frac, cor, fundo);
+            if (linhaExtra) barra(l, rotulo + 1, meio - tam / 2, tam, frac, cor, fundo);
         }
     }
 }
@@ -432,15 +442,25 @@ void desenharNumeros(const Layout& l, const Quadro& q) {
     const Estado& e = q.estado;
     preencher(l, a, PAINEL);
     faixa(l, a, l.amplo ? "BALANÇO DO DIA" : "BALANÇO");
-    int y = a.y + (l.amplo ? 2 : 1);
+    const int linhas = 5 + (e.demo ? 1 : 0);
+    const bool respiro = a.h - 1 > linhas;
+    int y = a.y + (respiro ? 2 : 1);
     auto linha = [&](Texto nome, const std::string& valor, Cor fg) {
         escrever(l, y, a.x + 1, nome, CINZA, PAINEL);
         direita(l, y++, a.x + a.w - 1, valor, fg, PAINEL, A_BOLD);
     };
     linha("atendidos", std::to_string(e.atendidos), VERDE);
-    linha("foram embora", std::to_string(e.foramEmbora), e.foramEmbora ? VERMELHO : TEXTO);
-    linha("desistiram", std::to_string(e.desistiram), e.desistiram ? AMARELO : TEXTO);
-    linha("tempo dormindo", mmss(e.segundosDormindo), AZUL);
+    if (a.h - 1 >= linhas) {
+        linha("foram embora", std::to_string(e.foramEmbora), e.foramEmbora ? VERMELHO : TEXTO);
+        linha("desistiram", std::to_string(e.desistiram), e.desistiram ? AMARELO : TEXTO);
+        linha("tempo dormindo", mmss(e.segundosDormindo), AZUL);
+    } else {
+        // Compacto: quatro linhas. As saídas dividem uma e a demo troca o sono.
+        const int saidas = e.foramEmbora + e.desistiram;
+        linha("embora / desist.", std::to_string(e.foramEmbora) + " / " + std::to_string(e.desistiram),
+              e.foramEmbora ? VERMELHO : saidas ? AMARELO : TEXTO);
+        if (!e.demo) linha("tempo dormindo", mmss(e.segundosDormindo), AZUL);
+    }
     linha("threads vivas", std::to_string(q.threadsVivas), TEXTO);
     if (e.demo) linha("sobreposições", std::to_string(e.sobreposicoes), VERMELHO);
 }
