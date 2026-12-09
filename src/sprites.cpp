@@ -18,14 +18,13 @@ bool corPadrao;
 
 short corBasica(short cor) {
     switch (cor) {
-        case PADRAO: return -1;
         case AMARELO: return COLOR_YELLOW;
         case AZUL: return COLOR_CYAN;
         case VERDE: return COLOR_GREEN;
         case VERMELHO: return COLOR_RED;
         case ROXO: return COLOR_MAGENTA;
         case MOLDURA: return COLOR_YELLOW;
-        default: return COLOR_WHITE;
+        default: return -1;
     }
 }
 
