@@ -34,16 +34,17 @@ Layout layout() {
     const int w = std::min(COLS, amplo ? 160 : 119);
     const int h = std::min(LINES, amplo ? 45 : 35);
     const int alto = amplo ? 4 : 2;
-    const int meio = h - (amplo ? 16 : 13);
-    const int log = h - 7;
-    const int porta = amplo ? 27 + (w - 120) / 8 : 23;
+    const int alturaLog = std::clamp(h - 21, 3, 5);
+    const int log = h - alturaLog - 2;
+    const int meio = log - (amplo ? 9 : 7);
+    const int porta = amplo ? 27 + (w - 120) / 8 : 17;
     const int numeros = amplo ? 29 + (w - 120) / 4 : 25;
     return {w, h, (COLS - w) / 2, (LINES - h) / 2, amplo,
             {alto, 1, meio - alto, porta},
             {alto, porta + 2, meio - alto, w - porta - 3},
             {meio, 1, log - meio, w - numeros - 3},
             {meio, w - numeros - 1, log - meio, numeros},
-            {log, 1, 5, w - 2}};
+            {log, 1, alturaLog, w - 2}};
 }
 
 int largura(Texto s) {
@@ -183,15 +184,16 @@ void cabecalho(const Layout& l, const Quadro& q) {
 void desenharPorta(const Layout& l, const Estado& e) {
     const Area a = l.porta;
     preencher(l, a, PAINEL);
-    faixa(l, a, "PORTA  /  SAÍDAS");
+    faixa(l, a, "PORTA / SAÍDAS");
     const int escala = l.amplo ? 2 : 1;
-    const int y = a.y + (l.amplo ? 1 : std::max(1, (a.h - 5) / 2));
-    const int x = a.x + (l.amplo ? (a.w - 12) / 2 : 1);
-    objeto(l, y, x, e.portaAberta ? Objeto::PortaAberta : Objeto::PortaFechada, escala, PAINEL);
+    const auto porta = e.portaAberta ? Objeto::PortaAberta : Objeto::PortaFechada;
+    const int altura = sprites::ALT_OBJETO * escala;
+    const int vagas = std::min(6, a.h - altura - 1 - (l.amplo ? 1 : 0));
+    const int y = a.y + std::max(1, (a.h - altura - vagas) / 2);
+    objeto(l, y, a.x + (a.w - sprites::largura(porta) * escala) / 2, porta, escala, PAINEL);
 
-    const int vagas = 6;
-    const int inicio = l.amplo ? a.y + a.h - vagas - 1 : a.y + (a.h - vagas + 1) / 2;
-    const int recuo = l.amplo ? 3 : 7;
+    const int inicio = y + altura + (l.amplo ? 1 : 0);
+    const int recuo = l.amplo ? 3 : 1;
     int linha = inicio;
     for (auto it = e.saidas.rbegin(); it != e.saidas.rend() && linha < inicio + vagas; ++it) {
         const char* motivo = it->desistiu ? "desistiu" : it->irritado ? "sem cadeira" : "corte novo";
@@ -244,6 +246,18 @@ std::string estadoBarbeiro(const Barbeiro& b) {
     return {};
 }
 
+void barbeiroNaCena(const Layout& l, int y, int x, const Barbeiro& b, int escala,
+                   Cor fundo, Relogio::time_point agora) {
+    sprites::barbeiro(l.oy + y, l.ox + x, b, fase(agora, 180ms, 2), escala, fundo);
+    if (b.estado == EstadoBarbeiro::Dormindo) {
+        const int sono = fase(agora, 350ms, 3);
+        escrever(l, y + (sono == 0), x + 8 * escala + sono, sono == 1 ? "Zz" : "zZ",
+                 AZUL, fundo, A_BOLD);
+    } else if (b.estado == EstadoBarbeiro::Chamando && pixelArt()) {
+        escrever(l, y, x + 11 * escala + 1, "!", AMARELO, fundo, A_BOLD);
+    }
+}
+
 void desenharCorte(const Layout& l, const Quadro& q) {
     const Area a = l.corte;
     const auto& barbeiros = q.estado.barbeiros;
@@ -252,57 +266,62 @@ void desenharCorte(const Layout& l, const Quadro& q) {
     faixa(l, a, "CADEIRAS DE BARBEIRO");
     if (n == 0) return;
 
-    const int status = a.y + a.h - (l.amplo ? 3 : 2);
-    const int baseSprite = status - (l.amplo ? 1 : 0);
-    const int escala = l.amplo ? std::clamp(std::min((a.w / n - 1) / sprites::LARG_BARBEIRO,
-                                      (baseSprite - a.y - 2) / sprites::ALT_BARBEIRO), 1, 3) : 1;
-    const int ySprite = baseSprite - sprites::ALT_BARBEIRO * escala;
-    const int nome = ySprite - 1;
-    const int sono = fase(q.agora, 350ms, 3);
-    const int tesoura = fase(q.agora, 180ms, 2);
-    const bool piso = l.amplo || a.h > 10;
-    if (piso) {
-        preencher(l, {baseSprite, a.x, 1, a.w}, PISO);
-        for (int x = a.x; x < a.x + a.w; x += 6)
-            preencher(l, {baseSprite, x, 1, std::min(3, a.x + a.w - x)}, MOLDURA);
+    const int status = a.y + a.h - 3;
+    const int base = status - (l.amplo ? (a.h >= 20 ? 2 : 1) : 0);
+    const bool cabeDobro = a.w / n >= 2 * sprites::LARG_BARBEIRO + 2 &&
+                           base - a.y >= 2 * sprites::ALT_BARBEIRO + 2;
+    const int escala = l.amplo && cabeDobro ? 2 : 1;
+    const int ySprite = base - sprites::ALT_BARBEIRO * escala;
+    const int nome = l.amplo ? a.y + (a.h >= 20 ? 2 : 1) : ySprite - 1;
+    const Cor parede = l.amplo ? PISO : PAINEL;
+    if (l.amplo) {
+        preencher(l, {nome, a.x, base - nome, a.w}, parede);
+        preencher(l, {base, a.x, status - base, a.w}, PAINEL);
+        riscar(l, base, a.x, a.w, PAREDE, PISO);
     }
 
     for (int i = 0; i < n; ++i) {
         const auto& b = barbeiros[i];
         const int x = a.x + (a.w * i) / n;
         const int w = a.x + (a.w * (i + 1)) / n - x;
-        const int xSprite = x + (w - sprites::LARG_BARBEIRO * escala) / 2;
-        const Cor badge = b.jogador ? PINHO : PISO;
-        const int placa = std::min(w - 2, 21);
+        const int larguraSprite = sprites::LARG_BARBEIRO * escala;
+        const int xSprite = x + (w - larguraSprite) / 2;
+        const Cor badge = b.jogador ? LATAO : PAREDE;
+        const int placa = std::min(w - 2, 19);
         const int xPlaca = x + (w - placa) / 2;
         preencher(l, {nome, xPlaca, 1, placa}, badge);
         centro(l, nome, xPlaca, placa, b.jogador ? "VOCÊ" : "BARBEIRO " + std::to_string(i + 1),
                b.jogador ? AMARELO : ROXO, badge, A_BOLD);
 
-        if (w >= 34 * escala) {
-            objeto(l, baseSprite - 4 * escala, x + w / 6 - 3 * escala, Objeto::Espelho,
-                   escala, PAINEL);
-            objeto(l, baseSprite - 3 * escala, x + w * 5 / 6 - 4 * escala, Objeto::Balcao,
-                   escala, PAINEL);
-        } else if (xSprite - x >= 8) {
-            objeto(l, baseSprite - 4, x + 2, Objeto::Espelho, 1, PAINEL);
+        if (pixelArt()) {
+            const int folga = (w - larguraSprite) / 2;
+            const int distancia = std::clamp(folga / 4, 2, 8);
+            const int espelho = sprites::largura(Objeto::Espelho) * escala;
+            const int balcao = sprites::largura(Objeto::Balcao) * escala;
+            const int planta = sprites::largura(Objeto::Planta) * escala;
+            const int alturaObjeto = sprites::ALT_OBJETO * escala;
+            const int paredeLivre = ySprite - nome - 1;
+            if (folga >= espelho + distancia + 1)
+                objeto(l, nome + 1 + paredeLivre / 2, xSprite - espelho - distancia,
+                       Objeto::Espelho, escala, parede);
+            else if (paredeLivre > alturaObjeto)
+                objeto(l, nome + 1, x + (w - espelho) / 2, Objeto::Espelho, escala, parede);
+            const int lado = xSprite + larguraSprite + distancia;
+            if (folga >= balcao + distancia + 1)
+                objeto(l, base - alturaObjeto, lado, Objeto::Balcao, escala, parede);
+            else if (folga >= planta + distancia + 1)
+                objeto(l, base - alturaObjeto, lado, Objeto::Planta, escala, parede);
         }
 
-        sprites::barbeiro(l.oy + ySprite, l.ox + xSprite, b, tesoura, escala, PAINEL);
-        if (b.estado == EstadoBarbeiro::Dormindo)
-            escrever(l, ySprite + (sono == 0 ? 1 : 0), xSprite + 8 * escala + sono,
-                     sono == 1 ? "Zz" : "zZ", AZUL, PAINEL, A_BOLD);
+        barbeiroNaCena(l, ySprite, xSprite, b, escala, parede, q.agora);
         centro(l, status, x, w, estadoBarbeiro(b), corBarbeiro(b), PAINEL, A_BOLD);
         if (b.estado != EstadoBarbeiro::Cortando) continue;
 
         if (b.jogador && !b.sequencia.empty()) {
             const int teclas = static_cast<int>(b.sequencia.size()) * 2 - 1;
-            const Texto erro = !b.errou ? "" : (w - teclas >= 8 ? "errou!" : "!");
-            const int itens = teclas + (b.errou ? 1 + largura(erro) : 0);
-            const int inicio = x + (w - itens) / 2;
-            teclasCorte(l, status + 1, inicio, b, PAINEL);
+            teclasCorte(l, status + 1, x + (w - teclas) / 2, b, PAINEL);
             if (b.errou)
-                escrever(l, status + 1, inicio + teclas + 1, erro, VERMELHO, VINHO, A_BOLD);
+                centro(l, status + 2, x, w, "errou!", AMARELO, VINHO, A_BOLD);
         } else if (!b.jogador) {
             const int tam = std::min(w - 3, l.amplo ? 16 : 10);
             barra(l, status + 1, x + (w - tam) / 2, tam, b.progresso, ROXO, PAINEL);
@@ -356,8 +375,8 @@ void desenharNumeros(const Layout& l, const Quadro& q) {
     const Area a = l.numeros;
     const Estado& e = q.estado;
     preencher(l, a, PAINEL);
-    if (l.amplo) faixa(l, a, "BALANÇO DO DIA");
-    int y = a.y + (l.amplo ? 2 : 0);
+    faixa(l, a, l.amplo ? "BALANÇO DO DIA" : "BALANÇO");
+    int y = a.y + (l.amplo ? 2 : 1);
     auto linha = [&](Texto nome, const std::string& valor, Cor fg) {
         escrever(l, y, a.x + 1, nome, CINZA, PAINEL);
         direita(l, y++, a.x + a.w - 1, valor, fg, PAINEL, A_BOLD);
@@ -375,7 +394,9 @@ void desenharLog(const Layout& l, const Estado& e) {
     preencher(l, a, PAINEL);
     faixa(l, a, "O QUE AS THREADS ESTÃO FAZENDO");
     int y = a.y + 1;
-    for (const auto& entrada : e.log) {
+    const auto linhas = std::min(static_cast<int>(e.log.size()), a.h - 1);
+    for (auto it = e.log.end() - linhas; it != e.log.end(); ++it) {
+        const auto& entrada = *it;
         const bool ultima = &entrada == &e.log.back();
         escrever(l, y, a.x + 2, ultima ? "›" : "·", ultima ? AMARELO : CINZA, PAINEL);
         escrever(l, y++, a.x + 4, entrada, ultima ? TEXTO : CINZA, PAINEL,
@@ -562,47 +583,55 @@ int lerTecla() {
 
 void desenharMenu(const Layout& l, bool demo) {
     const int w = std::min(l.w - 4, 130);
-    const int h = l.amplo ? 36 : 22;
+    const int h = l.amplo ? std::min(37, l.h - 4) : 22;
     const int x = (l.w - w) / 2;
     const int y = (l.h - h) / 2;
     const int escala = l.amplo ? 2 : 1;
     const int coluna = l.w / 2;
-    const int cena = y + (l.amplo ? 20 : 11);
+    const int jogar = y + h - (l.amplo ? 8 : 6);
+    const int piso = jogar - 2;
+    const int cena = piso - sprites::ALT_BARBEIRO * escala;
     const auto agora = Relogio::now();
     moldura(l, {y, x, h, w}, MOLDURA, PAINEL);
-    preencher(l, {y + 1, x + 1, cena - y - 1, w - 2}, PINHO);
-    centro(l, y + 1, x, w, "BARBEARIA DO SONO", TEXTO, PINHO, A_BOLD);
-    if (pixelArt()) {
-        sprites::titulo(l.oy + y + 3, l.ox + coluna, "BARBEARIA", escala, PINHO);
-        sprites::titulo(l.oy + y + 3 + 4 * escala, l.ox + coluna, "DO SONO", escala, PINHO);
-    } else {
-        centro(l, y + 6, x, w, "B A R B E A R I A   D O   S O N O", AMARELO, PINHO, A_BOLD);
-    }
 
+    const int larguraLetreiro = l.amplo ? 50 : 40;
+    const int alturaLetreiro = l.amplo ? 5 : 3;
+    const int topo = y + (l.amplo ? 2 : 1);
+    const int placa = coluna - larguraLetreiro / 2;
+    moldura(l, {topo, placa, alturaLetreiro, larguraLetreiro}, MOLDURA, PINHO);
+    centro(l, topo + alturaLetreiro / 2, placa, larguraLetreiro, "BARBEARIA DO SONO",
+           AMARELO, PINHO, A_BOLD);
+    centro(l, topo + alturaLetreiro + (l.amplo ? 1 : 0), x, w,
+           "corte rápido, não deixe a fila ir embora", TEXTO, PAINEL);
     const int quadro = fase(agora, 170ms, 6);
-    for (int pos : {x + 3, x + w - 6})
-        sprites::poste(l.oy + y + 3, l.ox + pos, 5 * escala, quadro, PINHO);
+    for (int pos : {placa - 5, placa + larguraLetreiro + 2})
+        sprites::poste(l.oy + topo, l.ox + pos, alturaLetreiro, quadro, PAINEL);
 
-    const int base = cena + sprites::ALT_BARBEIRO * escala;
-    objeto(l, base - 4 * escala, coluna - 22 * escala, Objeto::Espelho, escala, PAINEL);
-    objeto(l, base - 3 * escala, coluna + 12 * escala, Objeto::Balcao, escala, PAINEL);
-    objeto(l, base - 3 * escala, std::min(coluna + 25 * escala, x + w - 2 - 6 * escala),
-           Objeto::Planta, escala, PAINEL);
+    const int larguraCena = l.amplo ? 106 : 64;
+    const int xCena = coluna - larguraCena / 2;
+    const int parede = y + (l.amplo ? 10 : 6);
+    const int alturaObjeto = sprites::ALT_OBJETO * escala;
+    preencher(l, {parede, xCena, piso - parede, larguraCena}, PISO);
+    preencher(l, {piso, xCena, 1, larguraCena}, PAREDE);
+    riscar(l, piso, xCena, larguraCena, MADEIRA, PAREDE);
+    objeto(l, std::max(parede, cena - escala), coluna - 24 * escala, Objeto::Espelho, escala, PISO);
+    objeto(l, piso - alturaObjeto, coluna - 16 * escala, Objeto::Planta, escala, PISO);
+    objeto(l, piso - alturaObjeto, coluna + 12 * escala, Objeto::Balcao, escala, PISO);
     Barbeiro b;
     b.jogador = true;
-    sprites::barbeiro(l.oy + cena, l.ox + coluna - 6 * escala, b, 0, escala, PAINEL);
-    preencher(l, {base, x + 1, 1, w - 2}, PAREDE);
-    riscar(l, base, x + 2, w - 4, MOLDURA, PAREDE);
-    const int sono = fase(agora, 350ms, 3);
-    escrever(l, cena + (sono == 0 ? 1 : 0), coluna + 4 * escala + sono, "zZ", AZUL, PAINEL, A_BOLD);
+    barbeiroNaCena(l, cena, coluna - sprites::LARG_BARBEIRO * escala / 2, b, escala, PISO, agora);
 
-    const int jogar = y + h - 5;
     preencher(l, {jogar, coluna - 10, 1, 20}, PINHO);
     centro(l, jogar, x, w, "[Enter] jogar", VERDE, PINHO, A_BOLD);
-    centro(l, jogar + 1, x, w, std::string("[M] manual  ·  [D] modo demonstração: ") +
-           (demo ? "LIGADO" : "desligado") + "  ·  [Q] sair", demo ? VERMELHO : TEXTO, PAINEL);
+    const int opcoes = jogar + (l.amplo ? 2 : 1);
+    centro(l, opcoes, x, w, std::string("[M] manual  ·  [D] modo demonstração: ") +
+           (demo ? "LIGADO" : "desligado") + "  ·  [Q] sair", demo ? AMARELO : TEXTO,
+           demo ? VINHO : PAINEL, demo ? A_BOLD : A_NORMAL);
     if (demo)
-        centro(l, jogar + 2, x, w, "O mutex das cadeiras fica dividido em dois.", VERMELHO, PAINEL);
+        centro(l, opcoes + 1, x, w, "O mutex das cadeiras fica dividido em dois.", AMARELO, VINHO);
+    const int explicacao = y + h - 3;
+    centro(l, explicacao, x, w, "Nenhuma thread de jogo existe ainda. Só a principal,", CINZA, PAINEL);
+    centro(l, explicacao + 1, x, w, "que desenha o menu e espera uma tecla.", CINZA, PAINEL);
 }
 
 }  // namespace
@@ -728,10 +757,10 @@ int Tela::fimDoDia(const ResultadoDia& r) {
             const int comeco = y + 5;
             faixa(l, {comeco, x + recuo, 1, larguraColuna}, "BALANÇO");
             faixa(l, {comeco, meio + recuo, 1, larguraColuna}, "LOJA");
-            objeto(l, comeco + 1, x + w / 4 - 5 * escala, Objeto::Caixa, escala, PAINEL);
-            objeto(l, comeco + 1, meio + w / 4 - 5 * escala, Objeto::Tesoura, escala, PAINEL);
+            objeto(l, comeco + 2, x + w / 4 - 5 * escala, Objeto::Caixa, escala, PAINEL);
+            objeto(l, comeco + 2, meio + w / 4 - 5 * escala, Objeto::Tesoura, escala, PAINEL);
 
-            const int texto = comeco + 1 + 4 * escala;
+            const int texto = comeco + 2 + sprites::ALT_OBJETO * escala;
             int linha = texto;
             auto dado = [&](Texto rotulo, const std::string& valor, Cor cor) {
                 escrever(l, linha++, x + recuo + 1, rotulo, CINZA, PAINEL);
@@ -747,7 +776,8 @@ int Tela::fimDoDia(const ResultadoDia& r) {
 
             auto item = [&](int ry, Texto nome, int custo, int tem, int max) {
                 const bool pode = p.caixa >= custo && tem < max;
-                escrever(l, ry, meio + recuo + 1, nome, pode ? AMARELO : TEXTO, PAINEL, A_BOLD);
+                escrever(l, ry, meio + recuo + 1, nome, pode ? AMARELO : CINZA, PAINEL,
+                         pode ? A_BOLD : A_NORMAL);
                 escrever(l, ry + 1, meio + recuo + 5, "R$ " + std::to_string(custo) + "  ·  " +
                           std::to_string(tem) + "/" + std::to_string(max), pode ? VERDE : CINZA, PAINEL);
             };
@@ -777,9 +807,10 @@ void Tela::derrota(const ResultadoDia& r) {
             const int escala = l.amplo ? 2 : 1;
             moldura(l, {y, x, h, w}, VERMELHO, PAINEL);
             preencher(l, {y + 1, x + 1, 3, w - 2}, VINHO);
-            centro(l, y + 2, x, w, "BARBEARIA FECHADA", VERMELHO, VINHO, A_BOLD);
-            objeto(l, y + 5, l.w / 2 - 3 * escala, Objeto::PortaFechada, escala, PAINEL);
-            const int linha = y + (l.amplo ? 15 : 10);
+            centro(l, y + 2, x, w, "BARBEARIA FECHADA", TEXTO, VINHO, A_BOLD);
+            const auto porta = Objeto::PortaTrancada;
+            objeto(l, y + 5, l.w / 2 - sprites::largura(porta) * escala / 2, porta, escala, PAINEL);
+            const int linha = y + 6 + sprites::ALT_OBJETO * escala;
             centro(l, linha, x, w, "A reputação chegou a zero no dia " + std::to_string(r.prog.dia),
                    TEXTO, PAINEL);
             centro(l, linha + 1, x, w, "Caixa final R$ " + std::to_string(r.prog.caixa), AMARELO, PAINEL);

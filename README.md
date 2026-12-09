@@ -36,8 +36,9 @@ make clean
 Opções: `./barbearia --demo` liga o modo demonstração e `./barbearia --dia 20`
 muda quantos segundos a porta fica aberta por dia (padrão 60). O terminal
 precisa ter pelo menos 80x24. A partir de 120x36, o jogo abre a versão
-ampla da loja. Os sprites usam a paleta de 256 cores do terminal e têm
-uma versão simplificada para terminais com menos cores ou sem cores.
+ampla da loja. Os sprites usam a paleta de 256 cores e glifos de meio bloco.
+O jogo usa desenhos simples quando faltam cores ou esses glifos não ocupam
+exatamente uma coluna.
 
 ### Controles
 

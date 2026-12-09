@@ -84,186 +84,240 @@ namespace {
 using Bitmap = std::span<const std::string_view>;
 using namespace std::literals;
 
-// . vazado, o contorno, d dourado, m madeira, c creme, h pele, s sombra.
-// a/b avental, g cabelo do barbeiro, f/k cabelo dos clientes, v roupa,
-// r estofado vermelho e e/t estofado verde.
+// Os pontos deixam a parede aparecer. Maiúsculas e minúsculas distinguem
+// materiais e sombras na paleta de pixel(), logo abaixo.
 constexpr std::string_view dormindo[] = {
-    ".............",
-    "..oooo.......",
-    ".oggggo......",
-    ".ohhggo..oo..",
-    ".ogghho.oeeo.",
-    ".ocaaabbceeo.",
-    ".ocaaaaoeeeo.",
-    "..obaaaoeooo.",
-    "...oooobom...",
-    "..ommmmmmo...",
+    "...ggg.........",
+    "..gHHHH........",
+    ".RgHiiHH.......",
+    ".RR.Hss.AA.....",
+    "..RR.BAAAApp...",
+    "..rRMAAAHHpp...",
+    "...rRRBBBBp....",
+    "....rrrMMM.....",
+    ".......M.......",
+    ".....mMMMMm....",
 };
 constexpr std::string_view chamando[] = {
-    "...oooo......",
-    "..oggggo.....",
-    "..ohhggo...h.",
-    "..ohohho..hh.",
-    "...osso..c...",
-    "..ocacocc....",
-    "..oaaao...oo.",
-    "..obaao..oeeo",
-    "..ooboo..oeeo",
-    "..ommo..ommoo",
+    "..gggg...HH....",
+    "..gHHH..HHH....",
+    "..gHiHH.AH.....",
+    ".g.HHs.AA..RR..",
+    "..cAAAAB..RRr..",
+    "..AAAAB..MRRr..",
+    "..AAABB..RRrr..",
+    "..pppp...rMMr..",
+    "..p..p....M....",
+    ".pp..pp.mMMMmm.",
 };
 constexpr std::string_view cortando[] = {
-    "..oooo.......",
-    ".oggggo......",
-    ".ohhggo......",
-    ".ohohho......",
-    "..osso...ff..",
-    ".ocacco.fffh.",
-    ".oaaaaoohsho.",
-    ".obaaoovvvvo.",
-    "..oooooovvvo.",
-    "..ommoommmmo.",
+    "..gggg.........",
+    "..gHHH....L.L..",
+    "..gHiHH....L...",
+    "..sHssAAHHLLof.",
+    "..cAAAAB.R.fhh.",
+    "..AAAAB..R.shh.",
+    "..AAAB..MRcCCr.",
+    "..pppp...rcCCr.",
+    "..p..p.....M...",
+    ".pp..pp..mMMMmm",
 };
 constexpr std::string_view cortandoMao[] = {
-    "..oooo.......",
-    ".oggggo......",
-    ".ohhggo......",
-    ".ohohho......",
-    "..osso...ff..",
-    ".ocaachhfffh.",
-    ".oaaaaoohsho.",
-    ".obaaoovvvvo.",
-    "..oooooovvvo.",
-    "..ommoommmmo.",
+    "..gggg.........",
+    "..gHHH.........",
+    "..gHiHH....LL..",
+    "..sHssAAHHL.of.",
+    "..cAAAAB.R.fhh.",
+    "..AAAAB..R.shh.",
+    "..AAAB..MRcCCr.",
+    "..pppp...rcCCr.",
+    "..p..p.....M...",
+    ".pp..pp..mMMMmm",
 };
 constexpr std::string_view cadeira[] = {
-    ".ooooo.",
-    ".oeeto.",
-    ".oeeeo.",
-    "ootetoo",
-    "oeeeeeo",
-    ".om.mo.",
+    ".mmmmm.",
+    ".mrrrm.",
+    "dmRRRmd",
+    "drtttrd",
+    ".mmmmm.",
+    ".m...m.",
 };
 constexpr std::string_view sentado[] = {
-    "..fff..",
-    ".fffh..",
-    ".ehsho.",
-    "oovvvoo",
-    "oevvveo",
-    ".om.mo.",
+    "..ooo..",
+    ".offfh.",
+    ".fhihs.",
+    "dmvvvmd",
+    ".mvvvm.",
+    ".m...m.",
 };
 constexpr std::string_view sobreposto[] = {
-    ".ff.kk.",
-    "ffhkkh.",
-    ".hs.hso",
-    "oovvrro",
-    "orvvvro",
-    ".om.mo.",
+    ".oo....",
+    "off.oo.",
+    ".hhooKk",
+    ".vvosh.",
+    "dmvowwd",
+    ".m...m.",
 };
 constexpr std::string_view portaAberta[] = {
-    "dddddd",
-    "mccccd",
-    "mcccdd",
-    "mcddmd",
-    "mcdamd",
-    "mcddmd",
-    "mcddmd",
-    "dddddm",
+    "dddddddd",
+    "mUUUUmdm",
+    "mUUUuQdm",
+    "mUUUmQdm",
+    "mUUum*dm",
+    "mUUmQQdm",
+    "mUumQQdm",
+    "QddddddQ",
 };
 constexpr std::string_view portaFechada[] = {
-    "dddddd",
-    "mmmmmd",
-    "meeeed",
-    "meteod",
-    "meeeod",
-    "mmdmmd",
-    "mmommd",
-    "dddddd",
+    "dddddddd",
+    "mQQQQQQm",
+    "mQLEEQdm",
+    "mQETEQdm",
+    "mQQQQQ*m",
+    "mQ!I!Qdm",
+    "mQdQdQQm",
+    "QddddddQ",
+};
+constexpr std::string_view portaTrancada[] = {
+    "dddddddd",
+    "mQQQQQQm",
+    "mQdEEdQm",
+    "mQQddQQm",
+    "mQQddQ*m",
+    "mQdQQdQm",
+    "mQQQQQQm",
+    "QddddddQ",
 };
 constexpr std::string_view espelho[] = {
-    ".dddd.",
-    "dttted",
-    "dteeed",
-    "dteeed",
-    "deeeed",
-    "dddddd",
-    ".m..m.",
-    "mmmmmm",
+    "...*...",
+    "..m.m..",
+    ".ddddd.",
+    "dETLEEd",
+    "dTLEETd",
+    "dLEETEd",
+    "dEEEEEd",
+    ".ddddd.",
 };
 constexpr std::string_view planta[] = {
-    "..e.e.",
-    ".etee.",
-    "..tet.",
-    "..eo..",
-    ".dmm..",
-    ".omm..",
+    "..j..J.",
+    ".JjjJ..",
+    "..jJ.j.",
+    "..jGJj.",
+    "...G...",
+    ".QQQQQ.",
+    "..mQm..",
+    "..mmm..",
 };
 constexpr std::string_view balcao[] = {
-    "..r...t..",
-    ".rr..tt..",
-    ".cc..cc..",
-    "ddddddddd",
-    "momomomom",
-    "mmmmmmmmm",
+    "..*.....L..",
+    "..r.....E..",
+    ".rrr...TEE.",
+    ".rCr...ELE.",
+    "ddddddddddd",
+    "mQQmQQQmQQm",
+    "mQdmQdQmdQm",
+    "mmmmmmmmmmm",
 };
 constexpr std::string_view caixa[] = {
-    "....bbb...",
-    "...baaa...",
-    "..baatta..",
-    ".baaacca..",
-    ".doooooom.",
-    ".dmmmcmdm.",
-    "ommmmmmmmo",
-    "oooooooooo",
+    "....d**d..",
+    "....dNNdm.",
+    "...dddddm.",
+    "..dCdCdQm.",
+    ".dCdCdCdm.",
+    "dddddddddm",
+    "mQQQ*QQQmm",
+    "mmmmmmmmmm",
 };
 constexpr std::string_view tesoura[] = {
-    ".mm......c",
-    "m..m...cc.",
-    ".mm..cc...",
-    "...dc.....",
-    ".mm..cc...",
-    "m..m...cc.",
-    ".mm......c",
-    "..........",
+    ".dd.......",
+    "d..d....LL",
+    "d..d..LLL.",
+    ".dd.LL....",
+    "...M*.....",
+    ".dd.MLL...",
+    "d..d...LLL",
+    ".dd.......",
 };
 
 struct Tintura {
-    short avental = 73;
-    short sombra = 30;
+    short avental = 179;
+    short sombra = 137;
     short cabelo = 94;
     short roupa = 109;
-    short segundo = 137;
     short pele = 223;
+    short outroCabelo = 239;
+    short outraPele = 180;
 };
 
-constexpr std::array<short, 6> cabelos{94, 180, 235, 137, 95, 252};
+constexpr std::array<short, 6> cabelos{94, 130, 239, 137, 52, 250};
 constexpr std::array<short, 6> roupas{109, 174, 179, 110, 151, 139};
 constexpr std::array<short, 4> peles{223, 180, 216, 173};
 
 Tintura cliente(int id) {
-    auto n = static_cast<unsigned>(std::max(0, id));
-    return {73, 30, cabelos[n % cabelos.size()], roupas[(n + n / 3) % roupas.size()],
-            cabelos[(n + 2) % cabelos.size()], peles[n % peles.size()]};
+    const auto n = static_cast<unsigned>(std::max(0, id));
+    Tintura t;
+    t.cabelo = cabelos[n % cabelos.size()];
+    t.roupa = roupas[(n + n / 3) % roupas.size()];
+    t.pele = peles[n % peles.size()];
+    return t;
 }
 
 short pixel(char c, short fundo, const Tintura& t) {
     switch (c) {
-        case 'o': return 232;
-        case 'd': return 179;
+        // Madeira, ferragens, vidro e luz.
         case 'm': return 95;
+        case 'Q': return 137;
+        case 'd': return 179;
+        case '*': return AMARELO;
+        case 'M': return 246;
+        case 'E': return 24;
+        case 'T': return 67;
+        case 'L': return 252;
+        case 'U': return TEXTO;
+        case 'u': return 223;
+        case 'N': return VERDE;
+        case '!': return 160;
+        case 'I': return TEXTO;
+        // Estofado, planta e tecido.
+        case 'r': return 131;
+        case 'R': return 88;
+        case 't': return 167;
+        case 'G': return 28;
+        case 'j': return 71;
+        case 'J': return 108;
         case 'c': return TEXTO;
+        case 'C': return 250;
+        // Personagens. H é sempre a pele do barbeiro.
+        case 'g': return 94;
+        case 'i': return 236;
+        case 'p': return 238;
+        case 'H': return 223;
+        case 'A': return t.avental;
+        case 'B': return t.sombra;
+        case 'f': return t.cabelo;
         case 'h': return t.pele;
         case 's': return 173;
-        case 'a': return t.avental;
-        case 'b': return t.sombra;
-        case 'f': return t.cabelo;
-        case 'g': return 94;  // cabelo do barbeiro
         case 'v': return t.roupa;
-        case 'k': return t.segundo;
-        case 'r': return 167;
-        case 'e': return 23;
-        case 't': return 73;
+        case 'o': return 233;
+        case 'K': return t.outroCabelo;
+        case 'k': return t.outraPele;
+        case 'w': return VERMELHO;
         default: return fundo;
     }
+}
+
+Bitmap mapa(Objeto qual) {
+    switch (qual) {
+        case Objeto::PortaAberta: return portaAberta;
+        case Objeto::PortaFechada: return portaFechada;
+        case Objeto::PortaTrancada: return portaTrancada;
+        case Objeto::Espelho: return espelho;
+        case Objeto::Planta: return planta;
+        case Objeto::Balcao: return balcao;
+        case Objeto::Caixa: return caixa;
+        case Objeto::Tesoura: return tesoura;
+    }
+    return {};
 }
 
 void celula(int y, int x, short cima, short baixo, short fundo) {
@@ -317,19 +371,12 @@ void barbeiro(int y, int x, const Barbeiro& b, int fase, int escala, Cor fundo) 
         return;
     }
     Tintura t = cliente(b.cliente);
-    if (b.jogador) {
-        t.avental = 179;
-        t.sombra = 137;
+    if (!b.jogador) {
+        t.avental = 139;
+        t.sombra = 96;
     }
     bitmap(y, x, dorme ? Bitmap(dormindo) : chama ? Bitmap(chamando) :
            fase % 2 ? Bitmap(cortando) : Bitmap(cortandoMao), escala, fundo, t);
-    if (!dorme && !chama) {
-        const int a = fase % 2 ? 8 : 10;
-        for (int k = 0; k < escala; ++k)
-            celula(y + (3 * escala) / 2, x + a * escala + k,
-                   escala == 1 ? fundo : TEXTO, TEXTO, fundo);
-        attrset(A_NORMAL);
-    }
 }
 
 void espera(int y, int x, const Cadeira& c, int escala, Cor fundo) {
@@ -345,8 +392,10 @@ void espera(int y, int x, const Cadeira& c, int escala, Cor fundo) {
     }
     Tintura t = cliente(c.clientes.empty() ? 0 : c.clientes[0]);
     if (conflito) {
-        t.segundo = cliente(c.clientes[1]).cabelo;
-        t.roupa = 210;
+        const Tintura outro = cliente(c.clientes[1]);
+        t.outroCabelo = outro.cabelo;
+        t.outraPele = outro.pele;
+        t.roupa = 110;
     }
     bitmap(y, x, c.clientes.empty() ? Bitmap(cadeira) :
            conflito ? Bitmap(sobreposto) : Bitmap(sentado), escala, fundo, t);
@@ -360,6 +409,7 @@ void objeto(int y, int x, Objeto qual, int escala, Cor fundo) {
         constexpr std::string_view lamina[] = {"  8<"};
         switch (qual) {
             case Objeto::PortaAberta: desenhoSimples(y, x, aberta, escala, AMARELO, fundo); break;
+            case Objeto::PortaTrancada:
             case Objeto::PortaFechada: desenhoSimples(y, x, fechada, escala, VERMELHO, fundo); break;
             case Objeto::Caixa: desenhoSimples(y, x, moeda, escala, AMARELO, fundo); break;
             case Objeto::Tesoura: desenhoSimples(y, x, lamina, escala, AMARELO, fundo); break;
@@ -367,19 +417,13 @@ void objeto(int y, int x, Objeto qual, int escala, Cor fundo) {
         }
         return;
     }
-    switch (qual) {
-        case Objeto::PortaAberta: bitmap(y, x, portaAberta, escala, fundo); break;
-        case Objeto::PortaFechada: bitmap(y, x, portaFechada, escala, fundo); break;
-        case Objeto::Espelho: bitmap(y, x, espelho, escala, fundo); break;
-        case Objeto::Planta: bitmap(y, x, planta, escala, fundo); break;
-        case Objeto::Balcao: bitmap(y, x, balcao, escala, fundo); break;
-        case Objeto::Caixa: bitmap(y, x, caixa, escala, fundo); break;
-        case Objeto::Tesoura: bitmap(y, x, tesoura, escala, fundo); break;
-    }
+    bitmap(y, x, mapa(qual), escala, fundo);
 }
 
+int largura(Objeto qual) { return static_cast<int>(mapa(qual).front().size()); }
+
 void poste(int y, int x, int altura, int fase, Cor fundo) {
-    constexpr std::array<short, 6> listras{167, 167, TEXTO, 73, 73, TEXTO};
+    constexpr std::array<short, 6> listras{167, 167, TEXTO, 67, 67, TEXTO};
     if (!pixelArt()) {
         for (int i = 0; i < altura; ++i) {
             attrset(estilo((i + fase) % 2 ? AZUL : VERMELHO, fundo));
@@ -394,36 +438,6 @@ void poste(int y, int x, int altura, int fase, Cor fundo) {
                 celula(y + i, x + c, a, b, fundo);
             }
         }
-    }
-    attrset(A_NORMAL);
-}
-
-void titulo(int y, int centro, const char* texto, int escala, Cor fundo) {
-    // Alfabeto do letreiro, cinco pixels por sete. Cada linha é uma máscara.
-    constexpr std::string_view letras = "ABDEINORS";
-    constexpr int glifos[][8] = {
-        {14,17,17,31,17,17,17,0}, {30,17,17,30,17,17,30,0},
-        {30,17,17,17,17,17,30,0}, {31,16,16,30,16,16,31,0},
-        {31,4,4,4,4,4,31,0}, {17,25,25,21,19,19,17,0},
-        {14,17,17,17,17,17,14,0}, {30,17,17,30,20,18,17,0},
-        {15,16,16,14,1,1,30,0},
-    };
-    if (!pixelArt()) return;
-    const int avanco = 5 * escala + 1;
-    int x = centro - (static_cast<int>(std::strlen(texto)) * avanco - 1) / 2;
-    for (char letra : std::string_view(texto)) {
-        auto i = letras.find(letra);
-        if (i != std::string_view::npos) {
-            for (int r = 0; r < 8 * escala; r += 2) {
-                for (int c = 0; c < 5 * escala; ++c) {
-                    int bit = 16 >> (c / escala);
-                    short a = glifos[i][r / escala] & bit ? AMARELO : fundo;
-                    short b = glifos[i][(r + 1) / escala] & bit ? AMARELO : fundo;
-                    celula(y + r / 2, x + c, a, b, fundo);
-                }
-            }
-        }
-        x += avanco;
     }
     attrset(A_NORMAL);
 }
