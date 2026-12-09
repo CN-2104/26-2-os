@@ -126,6 +126,9 @@
     Giovanna Nascimento Noventa     & nº USP 15637210
   \end{tabular}}
 
+% Link do vídeo de apresentação: TROCAR pelo link real antes de gerar o PDF final.
+\newcommand{\linkvideo}{\textbf{[inserir link do vídeo]}}
+
 \pdfinterwordspaceon
 \input{glyphtounicode}\pdfgentounicode=1
 \begin{document}
@@ -192,10 +195,12 @@
 
 Você controla o barbeiro principal. Sem clientes, a sua \textit{thread} dorme em um semáforo. Quando clientes chegam e encontram todas as cadeiras de espera ocupadas, eles vão embora e a barbearia perde reputação. Durante a partida, você acompanha em tempo real os eventos das \textit{threads} e o estado dos semáforos na base da tela.
 
+O vídeo de apresentação do grupo, com o jogo sendo jogado e a explicação do código das \textit{threads} e dos semáforos, está em: \linkvideo.
+
 % ================================================================= 2
 \chapter{Instalação e execução}
 
-O jogo tem Linux como plataforma oficial, funciona nativamente no macOS e roda no Windows pelo WSL.
+O jogo tem Linux como plataforma oficial, funciona nativamente no macOS e roda no Windows pelo WSL (passo a passo na Seção~\ref{sec:wsl}).
 
 \section{Pré-requisitos}
 
@@ -229,6 +234,41 @@ xcode-select --install
 \end{lstlisting}
 
 No macOS, a ncurses já vem no sistema operacional e o \code{Makefile} usa \code{-lncurses} automaticamente.
+
+\section{Windows: instalação passo a passo pelo WSL}\label{sec:wsl}
+
+O jogo usa chamadas POSIX (\code{poll()} e \code{read()} no terminal) e a ncurses, que não existem no Windows nativo. No Windows ele roda pelo WSL (\textit{Windows Subsystem for Linux}), que executa um Ubuntu dentro do próprio Windows.
+
+\begin{enumerate}
+  \item \textbf{Instalar o WSL (uma vez só).} No PowerShell aberto como administrador, execute o comando abaixo e reinicie o computador quando ele pedir:
+\begin{lstlisting}[style=terminal]
+wsl --install
+\end{lstlisting}
+  \item \textbf{Abrir o Ubuntu.} No menu Iniciar, abra o aplicativo \textbf{Ubuntu}. Na primeira vez ele pede para criar um usuário e uma senha do Linux, que é a senha usada pelo \code{sudo}.
+  \item \textbf{Instalar o compilador e a ncurses}, no terminal do Ubuntu:
+\begin{lstlisting}[style=terminal]
+sudo apt update
+sudo apt install build-essential libncurses-dev pkg-config git
+\end{lstlisting}
+  \item \textbf{Obter o código.} Há duas opções:
+  \begin{itemize}
+    \item baixar o repositório direto no Ubuntu:
+\begin{lstlisting}[style=terminal]
+git clone https://github.com/arthursantana-dev/26-2-os.git
+cd 26-2-os
+\end{lstlisting}
+    \item ou usar uma pasta que já está no Windows. O disco \code{C:} aparece no Ubuntu como \code{/mnt/c}; use aspas se o caminho tiver espaços:
+\begin{lstlisting}[style=terminal]
+cd "/mnt/c/Users/SEU_USUARIO/Downloads/26-2-os"
+\end{lstlisting}
+  \end{itemize}
+  \item \textbf{Compilar e jogar:}
+\begin{lstlisting}[style=terminal]
+make run
+\end{lstlisting}
+\end{enumerate}
+
+Use o \textbf{Windows Terminal} (padrão no Windows~11), que já trabalha em UTF-8, com a janela em pelo menos 80$\times$24 caracteres (Seção~\ref{sec:terminal}).
 
 \section{Conferir o ambiente antes de compilar}
 
@@ -277,7 +317,7 @@ O executável aceita duas opções, definidas em \code{src/main.cpp}, função \
   \fonte{elaborada pelos autores a partir de \code{src/main.cpp}.}
 \end{table}
 
-\section{Requisitos do terminal}
+\section{Requisitos do terminal}\label{sec:terminal}
 
 O jogo desenha em uma área centralizada de \textbf{80 colunas por 24 linhas} (\code{src/tela.cpp}). Se a janela for menor, aparece a mensagem ``Aumente o terminal para pelo menos 80x24.''.
 
