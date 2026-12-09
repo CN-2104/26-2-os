@@ -156,28 +156,35 @@ void cabecalho(const Layout& l, const Quadro& q) {
     const int altura = l.amplo ? 3 : 2;
     const Cor fundo = PINHO;
     preencher(l, {0, 0, altura, l.w}, fundo);
-    sprites::poste(l.oy, l.ox + 2, altura, fase(q.agora, 150ms, 6), fundo);
+    sprites::poste(l.oy, l.ox + 2, altura - (e.demo ? 1 : 0), fase(q.agora, 150ms, 6), fundo);
     constexpr int inicio = 7;
     const int fim = l.w - 2;
-    const std::string caixa = "caixa R$ " + std::to_string(e.prog.caixa) +
-                              (l.amplo ? "  ·  dia " : " · dia ") + std::to_string(e.prog.dia) +
-                              (l.amplo ? "  ·  reputação " : " · reputação ") +
-                              std::to_string(e.prog.reputacao);
+    const std::string placar = "caixa R$ " + std::to_string(e.prog.caixa) +
+                               (l.amplo ? "  ·  dia " : " · dia ") + std::to_string(e.prog.dia);
+    const std::string reputacao = std::to_string(e.prog.reputacao);
+    std::string caixa = placar + (l.amplo ? "  ·  reputação " : " · reputação ") + reputacao;
     constexpr Texto titulo = "BARBEARIA DO SONO";
     constexpr Texto painel = "BARBEARIA DO SONO · POR DENTRO";
+    if (largura(caixa) + largura(titulo) + 1 > fim - inicio)
+        caixa = placar + " · rep. " + reputacao;
     const int espacoTitulo = fim - largura(caixa) - inicio - 1;
     const bool painelAoLado = q.painel && largura(painel) <= espacoTitulo;
     escrever(l, y, inicio, painelAoLado ? painel : titulo, AMARELO, fundo, A_BOLD, espacoTitulo);
-    if (e.demo)
-        escrever(l, y + 1, inicio, "MODO DEMONSTRAÇÃO · mutex dividido", VERMELHO, fundo, A_BOLD);
-    else if (q.painel && !painelAoLado)
-        escrever(l, y + 1, inicio, "POR DENTRO", AMARELO, fundo, A_BOLD);
-
     direita(l, y, fim, caixa, TEXTO, fundo, A_BOLD);
+
+    const Cor fundoStatus = e.demo ? VINHO : fundo;
+    const attr_t alerta = e.demo && !cores256() ? A_REVERSE : A_NORMAL;
+    if (e.demo) {
+        preencher(l, {y + 1, 0, 1, l.w}, fundoStatus);
+        escrever(l, y + 1, 2, "MODO DEMONSTRAÇÃO · mutex dividido", AMARELO, fundoStatus,
+                 A_BOLD | alerta);
+    } else if (q.painel && !painelAoLado) {
+        escrever(l, y + 1, inicio, "POR DENTRO", AMARELO, fundo, A_BOLD);
+    }
     direita(l, y + 1, fim,
             e.portaAberta ? "porta fecha em " + mmss(e.segundosRestantes)
-                         : "porta fechada · atendendo quem ficou",
-            e.portaAberta ? VERDE : VERMELHO, fundo);
+                         : (e.demo && !l.amplo ? "porta fechada" : "porta fechada · atendendo quem ficou"),
+            e.demo ? TEXTO : e.portaAberta ? VERDE : VERMELHO, fundoStatus, alerta);
     if (l.amplo) riscar(l, 3, 1, l.w - 2);
 }
 
@@ -336,7 +343,7 @@ void desenharEspera(const Layout& l, const Quadro& q) {
     faixa(l, a, "CADEIRAS DE ESPERA");
     const int n = static_cast<int>(e.cadeiras.size());
     direita(l, a.y, a.x + a.w - 2, std::to_string(e.esperando) + " na fila", CINZA, PAREDE);
-    const int escala = l.amplo ? 2 : 1;
+    const int escala = l.amplo && n > 0 && a.w / n >= 2 * sprites::LARG_ESPERA + 2 ? 2 : 1;
     const int rotulo = a.y + a.h - 2;
     const int ySprite = rotulo - sprites::ALT_ESPERA * escala;
     const double totalPac = std::chrono::duration<double>(q.paciencia).count();
@@ -346,19 +353,29 @@ void desenharEspera(const Layout& l, const Quadro& q) {
         const int x = a.x + a.w * k / n;
         const int w = a.x + a.w * (k + 1) / n - x;
         const int meio = x + w / 2;
+        const int larguraSprite = sprites::LARG_ESPERA * escala;
         const bool conflito = c.clientes.size() > 1;
-        const Cor fundo = conflito ? VINHO : PAINEL;
-        if (conflito) preencher(l, {ySprite, x, a.y + a.h - ySprite, w}, fundo);
-        sprites::espera(l.oy + ySprite, l.ox + meio - sprites::LARG_ESPERA * escala / 2,
+        const Cor fundo = conflito ? VINHO_CLARO : PAINEL;
+        if (conflito) {
+            const int destaque = std::min(w, larguraSprite + 2);
+            preencher(l, {ySprite, x + (w - destaque) / 2, rotulo - ySprite, destaque}, fundo);
+        }
+        sprites::espera(l.oy + ySprite, l.ox + x + (w - larguraSprite) / 2,
                         c, escala, fundo);
 
         if (c.clientes.empty()) {
             centro(l, rotulo, x, w, "livre", CINZA, fundo);
             continue;
         }
-        centro(l, rotulo, x, w,
-               conflito ? std::to_string(c.clientes.size()) + " !!" : "#" + id2(c.clientes[0]),
-               conflito ? VERMELHO : TEXTO, fundo, A_BOLD);
+
+        std::string cliente = "#" + id2(c.clientes[0]);
+        if (conflito) {
+            if (c.clientes.size() == 2) cliente += "+#" + id2(c.clientes[1]);
+            if (c.clientes.size() > 2 || largura(cliente) >= w)
+                cliente = std::to_string(c.clientes.size()) + " juntos";
+            if (largura(cliente) + 3 <= w - 2) cliente += " !!";
+        }
+
         double frac = 1;
         for (const auto& ci : e.clientesInfo) {
             if (ci.onde != InfoCliente::Onde::Cadeira || ci.cadeira != k) continue;
@@ -366,8 +383,17 @@ void desenharEspera(const Layout& l, const Quadro& q) {
             frac = std::min(frac, restante / totalPac);
         }
         const Cor cor = conflito || frac <= 0.25 ? VERMELHO : frac <= 0.5 ? AMARELO : VERDE;
-        const int tam = std::min(w - 2, l.amplo ? 10 : 5);
-        barra(l, rotulo + 1, meio - tam / 2, tam, frac, cor, fundo);
+        const int etiqueta = largura(cliente);
+        const int tam = std::clamp(w - etiqueta - 2, 2, l.amplo ? 10 : 5);
+        const attr_t destaque = A_BOLD | (conflito && !cores256() ? A_REVERSE : A_NORMAL);
+        if (etiqueta + tam + 1 <= w) {
+            const int pos = x + (w - etiqueta - tam - 1) / 2;
+            escrever(l, rotulo, pos, cliente, TEXTO, conflito ? ALERTA : fundo, destaque);
+            barra(l, rotulo, pos + etiqueta + 1, tam, frac, cor, fundo);
+        } else {
+            centro(l, rotulo, x, w, cliente, TEXTO, conflito ? ALERTA : fundo, destaque);
+            barra(l, rotulo + 1, meio - tam / 2, tam, frac, cor, fundo);
+        }
     }
 }
 
