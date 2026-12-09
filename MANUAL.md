@@ -386,6 +386,22 @@ BARBEIRO i (thread barbeiro):                  CLIENTE id (thread cliente):
     down(saiu[i])         // espera sair         up(mutex)
 ```
 
+### 5.5. Relação com a solução dos slides
+
+A solução do barbeiro sonolento vista em aula (Aula 08) usa os semáforos `customers` (0), `barbers` (0) e `mutex` (1), o contador `waiting` e a constante `CHAIRS`. O jogo mantém os três semáforos com os mesmos valores iniciais e o mesmo papel: `clientes_`, `barbeiros_` e `mutex_`. O contador `esperando` faz o papel de `waiting`, e as cadeiras de espera são um vetor protegido pelo mesmo `mutex_`. Há duas diferenças, cada uma com o seu motivo. Primeiro, existem até quatro barbeiros, e por isso cada um tem o seu aperto de mão (`sentou[i]`, `corte_feito[i]` e `saiu[i]`) para que cada cliente seja cortado pelo barbeiro que o chamou. Segundo, o cliente tem paciência, e por isso o `down(barbeiros)` tem prazo e o barbeiro sabe reconhecer a ficha de quem desistiu.
+
+### 5.6. Por que a sincronização está correta
+
+Cada argumento abaixo pode ser conferido em `src/dia.cpp`.
+
+- **Nenhuma thread bloqueia segurando o `mutex_`.** Das operações de semáforo, dentro de uma `SecaoCritica` só aparecem `up()` e `try_down()`, que nunca bloqueiam. Todo `down` que pode esperar (`clientes`, `barbeiros`, `sentou[i]`, `corte_feito[i]`, `saiu[i]` e `teclas`) fica fora da região crítica. Assim, nenhuma espera circular passa pelo `mutex_`, e o único aninhamento de travas (`threadsMtx_` antes de `mutex_`, em `Dia::contratar()`) segue sempre a mesma ordem. Não há deadlock.
+- **Nenhum aviso se perde.** O semáforo guarda o `up` como uma ficha. Se um cliente faz `up(clientes)` quando nenhum barbeiro está dormindo, a ficha fica no contador e o próximo barbeiro que fizer `down(clientes)` passa direto.
+- **As contas de `esperando` fecham.** Fora do `mutex_`, `esperando` é igual às fichas em `clientes` mais os barbeiros que já passaram do `down(clientes)` e ainda não entraram no `mutex_`. O cliente que senta soma 1 nos dois lados, o barbeiro que entra no `mutex_` desconta 1, e o cliente que desiste desconta 1 de `esperando` e recolhe a sua ficha com `try_down(clientes)`; se um barbeiro já a pegou, sobra exatamente um barbeiro a mais, que encontra `esperando == 0` e volta a dormir. Por isso um barbeiro nunca faz `up(barbeiros)` sem haver um cliente esperando.
+- **Cada cliente encontra exatamente um barbeiro.** O barbeiro passa para `Chamando` e faz `up(barbeiros)` na mesma região crítica. O cliente, já com a ficha de `barbeiros`, escolhe dentro do `mutex_` um barbeiro em `Chamando` ainda sem cliente e grava o seu `id` nele. O número de barbeiros nesse estado é igual às fichas em `barbeiros` mais os clientes que já pegaram uma ficha e ainda não escolheram; então a busca nunca falha e dois clientes nunca escolhem o mesmo barbeiro. Daí em diante o par usa só os semáforos daquele barbeiro.
+- **Todo `join` termina.** Toda espera entre threads usa `down(cancelar)` ou `down` com prazo e confere `cancelar_` a cada 50 ms. A única espera sem prazo é a do `mutex_`, que só fica travado em trechos curtos e sem bloqueio (primeiro item).
+
+**Como verificamos.** Além do raciocínio acima, o jogo foi testado com o ThreadSanitizer (`make tsan`, seção 2.7) e com os cinco cenários automáticos de `tools/cenarios.sh` (dia normal cortando, menu e manual, modo demonstração, `Q` no meio do dia e porta fechada sem ninguém cortar). Os cenários rodam o binário com ThreadSanitizer num terminal virtual e falham se houver relatório de corrida ou se o jogo não fechar em até 3 s no fim do roteiro (o que pegaria um `join` travado). Eles rodam no GitHub Actions a cada push e passam sem nenhum relatório.
+
 ---
 
 ## 6. Modo demonstração
@@ -431,7 +447,7 @@ Esta seção resume as melhorias feitas depois da primeira versão do jogo.
 
 O fechamento com prazo, o `Q` que encerra só o dia e as guardas de cancelamento (`porta()` e `contratar()` param com `cancelar_`; `Semaforo::down(cancelar)` testa o cancelamento antes de esperar) já estão descritos no corpo deste manual.
 
-O **pacote B** trata da paciência dos clientes, do aperto de mão completo e do painel:
+As melhorias a seguir tratam da paciência dos clientes, do aperto de mão completo e do painel:
 
 #### 1. Paciência na fila com contador `esperando` e `try_down` (`src/dia.cpp`, `src/semaforo.hpp`, `src/estado.hpp`, `src/tela.cpp`)
 Cada cadeira de espera ganha uma barra de paciência (verde, amarela e vermelha) e o cliente passa a esperar em `barbeiros` com prazo total de 12 s (`cfg::PACIENCIA`; para testes, a variável de ambiente `BARBEARIA_PACIENCIA` muda esse valor, entre 0,5 s e 3600 s). O prazo total vem de `Semaforo::down(prazo, cancelar)`. Para evitar fichas sobrando em `clientes` quando alguém desiste, entra um contador inteiro `esperando` protegido por `mutex_`:

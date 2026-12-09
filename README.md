@@ -11,7 +11,8 @@ Requisitos: compilador com C++20 (GCC 11+ ou Clang 14+), `make` e ncurses.
 
 ```sh
 # Ubuntu / Debian / WSL
-sudo apt install build-essential libncurses-dev
+sudo apt update
+sudo apt install build-essential libncurses-dev pkg-config
 
 # Fedora
 sudo dnf install gcc-c++ make ncurses-devel
@@ -140,7 +141,10 @@ o dia tem prazo de fechamento (`cfg::PRAZO_FECHAMENTO`: 20 s sem nenhum corte
 pronto depois que a porta fecha), para o fim do dia não travar se o jogador
 parar de cortar. Já a `SecaoCritica` usa o
 `down()` bloqueante de `mutex`, mas apenas em trechos curtos de acesso ao estado
-em memória.
+em memória: das operações de semáforo, dentro dela só há `up()` e
+`try_down()`, então nenhuma thread bloqueia segurando o `mutex`. O argumento
+completo de por que não há deadlock nem aviso perdido está na seção 5.6 do
+manual.
 
 ## Fim do dia
 

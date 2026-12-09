@@ -284,7 +284,7 @@ O jogo desenha em uma área centralizada de \textbf{80 colunas por 24 linhas} (\
 O terminal também precisa estar em \textbf{UTF-8} (\code{std::setlocale(LC_ALL, "")} em \code{Tela::Tela()}), para exibir acentos, setas ($\leftarrow$), bordas das caixas e os marcadores $\blacksquare$ e $\square$ da faixa de semáforos.
 
 \needspace{8\baselineskip}
-\section{Verificação de corridas de memória (opcional)}
+\section{Verificação de corridas de memória (opcional)}\label{sec:tsan}
 
 Para compilar com ThreadSanitizer durante testes:
 \begin{lstlisting}[style=terminal]
@@ -680,6 +680,24 @@ BARBEIRO i (thread barbeiro):                  CLIENTE id (thread cliente):
 \end{lstlisting}
 \fontecodigo{elaborado pelos autores a partir de \code{src/dia.cpp}.}
 
+\section{Relação com a solução dos slides}
+
+A solução do barbeiro sonolento vista em aula (Aula~08) usa os semáforos \code{customers} (0), \code{barbers} (0) e \code{mutex} (1), o contador \code{waiting} e a constante \code{CHAIRS}. O jogo mantém os três semáforos com os mesmos valores iniciais e o mesmo papel: \code{clientes_}, \code{barbeiros_} e \code{mutex_}. O contador \code{esperando} faz o papel de \code{waiting}, e as cadeiras de espera são um vetor protegido pelo mesmo \code{mutex_}. Há duas diferenças, cada uma com o seu motivo. Primeiro, existem até quatro barbeiros, e por isso cada um tem o seu aperto de mão (\code{sentou[i]}, \code{corte_feito[i]} e \code{saiu[i]}) para que cada cliente seja cortado pelo barbeiro que o chamou. Segundo, o cliente tem paciência, e por isso o \code{down(barbeiros)} tem prazo e o barbeiro sabe reconhecer a ficha de quem desistiu.
+
+\section{Por que a sincronização está correta}\label{sec:corretude}
+
+Cada argumento abaixo pode ser conferido em \code{src/dia.cpp}.
+
+\begin{itemize}
+  \item \textbf{Nenhuma \textit{thread} bloqueia segurando o \code{mutex_}.} Das operações de semáforo, dentro de uma \code{SecaoCritica} só aparecem \code{up()} e \code{try_down()}, que nunca bloqueiam. Todo \code{down} que pode esperar (\code{clientes}, \code{barbeiros}, \code{sentou[i]}, \code{corte_feito[i]}, \code{saiu[i]} e \code{teclas}) fica fora da região crítica. Assim, nenhuma espera circular passa pelo \code{mutex_}, e o único aninhamento de travas (\code{threadsMtx_} antes de \code{mutex_}, em \code{Dia::contratar()}) segue sempre a mesma ordem. Não há \textit{deadlock}.
+  \item \textbf{Nenhum aviso se perde.} O semáforo guarda o \code{up} como uma ficha. Se um cliente faz \code{up(clientes)} quando nenhum barbeiro está dormindo, a ficha fica no contador e o próximo barbeiro que fizer \code{down(clientes)} passa direto.
+  \item \textbf{As contas de \code{esperando} fecham.} Fora do \code{mutex_}, \code{esperando} é igual às fichas em \code{clientes} mais os barbeiros que já passaram do \code{down(clientes)} e ainda não entraram no \code{mutex_}. O cliente que senta soma 1 nos dois lados, o barbeiro que entra no \code{mutex_} desconta 1, e o cliente que desiste desconta 1 de \code{esperando} e recolhe a sua ficha com \code{try_down(clientes)}; se um barbeiro já a pegou, sobra exatamente um barbeiro a mais, que encontra \code{esperando == 0} e volta a dormir. Por isso um barbeiro nunca faz \code{up(barbeiros)} sem haver um cliente esperando.
+  \item \textbf{Cada cliente encontra exatamente um barbeiro.} O barbeiro passa para \code{Chamando} e faz \code{up(barbeiros)} na mesma região crítica. O cliente, já com a ficha de \code{barbeiros}, escolhe dentro do \code{mutex_} um barbeiro em \code{Chamando} ainda sem cliente e grava o seu \code{id} nele. O número de barbeiros nesse estado é igual às fichas em \code{barbeiros} mais os clientes que já pegaram uma ficha e ainda não escolheram; então a busca nunca falha e dois clientes nunca escolhem o mesmo barbeiro. Daí em diante o par usa só os semáforos daquele barbeiro.
+  \item \textbf{Todo \code{join} termina.} Toda espera entre \textit{threads} usa \code{down(cancelar)} ou \code{down} com prazo e confere \code{cancelar_} a cada 50~ms. A única espera sem prazo é a do \code{mutex_}, que só fica travado em trechos curtos e sem bloqueio (primeiro item).
+\end{itemize}
+
+\noindent\textbf{Como verificamos.} Além do raciocínio acima, o jogo foi testado com o ThreadSanitizer (\code{make tsan}, Seção~\ref{sec:tsan}) e com os cinco cenários automáticos de \code{tools/cenarios.sh} (dia normal cortando, menu e manual, modo demonstração, \code{Q} no meio do dia e porta fechada sem ninguém cortar). Os cenários rodam o binário com ThreadSanitizer num terminal virtual e falham se houver relatório de corrida ou se o jogo não fechar em até 3~s no fim do roteiro (o que pegaria um \code{join} travado). Eles rodam no GitHub Actions a cada \textit{push} e passam sem nenhum relatório.
+
 % ================================================================= 6
 \chapter{Modo demonstração}\label{cap:demo}
 
@@ -726,7 +744,7 @@ Este capítulo resume as melhorias feitas depois da primeira versão do jogo.
 
 O fechamento com prazo, o \code{Q} que encerra só o dia e as guardas de cancelamento (\code{porta()} e \code{contratar()} param com \code{cancelar_}; \code{Semaforo::down(cancelar)} testa o cancelamento antes de esperar) já estão descritos nos capítulos anteriores.
 
-O \textbf{pacote B} trata da paciência dos clientes, do aperto de mão completo e do painel.
+As seções a seguir tratam da paciência dos clientes, do aperto de mão completo e do painel.
 
 \section{\texorpdfstring{Paciência na fila com contador \NoCaseChange{\texttt{esperando}} e \NoCaseChange{\texttt{try\_down}}}{Paciência na fila com contador esperando e try\_down}}
 
