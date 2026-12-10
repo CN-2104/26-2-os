@@ -32,7 +32,7 @@
 
 Você controla o barbeiro principal. Sem clientes, a sua thread dorme em um semáforo. Quando clientes chegam e encontram todas as cadeiras de espera ocupadas, eles vão embora e a barbearia perde reputação. Durante a partida, você acompanha em tempo real os eventos das threads e o estado dos semáforos na base da tela.
 
-O vídeo de apresentação do grupo, com o jogo sendo jogado e a explicação do código das threads e dos semáforos, está em: **[inserir link do vídeo]**.
+O vídeo de apresentação do grupo, com o jogo sendo jogado e a explicação do código das threads e dos semáforos, está em: [https://www.youtube.com/watch?v=kfEWwGgh5ig&feature=youtu.be](https://www.youtube.com/watch?v=kfEWwGgh5ig&feature=youtu.be).
 
 ---
 
