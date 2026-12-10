@@ -5,7 +5,7 @@ Jogo de terminal para o trabalho prático de SSC0140 Sistemas Operacionais I.
 Sem cliente, você dorme. Com as cadeiras de espera cheias, o próximo cliente
 dá meia-volta e a barbearia perde reputação.
 
-Vídeo de apresentação: **[inserir link do vídeo]**
+Vídeo de apresentação: [https://www.youtube.com/watch?v=kfEWwGgh5ig&feature=youtu.be](https://www.youtube.com/watch?v=kfEWwGgh5ig&feature=youtu.be)
 
 ## Compilar e jogar
 
