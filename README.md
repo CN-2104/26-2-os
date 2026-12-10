@@ -170,7 +170,8 @@ No modo normal, "contar a cadeira livre" e "sentar" ficam na mesma região
 crítica. No modo demonstração, as duas partes ficam em regiões separadas, com
 um atraso no meio. Quando dois clientes chegam juntos (acontece em ~35% das
 chegadas), os dois contam a mesma cadeira livre e sentam um em cima do outro:
-a cadeira fica vermelha com `2 !!` e o contador "sobreposições" sobe. O efeito
+a cadeira fica vinho, com os dois rostos e `#AA+#BB !!`, e o contador
+"sobreposições" sobe. O efeito
 aparece quando o barbeiro está ocupado e a fila está formada.
 
 Cada acesso à memória continua protegido; o erro mostrado é o de lógica
