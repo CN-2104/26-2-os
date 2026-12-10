@@ -188,7 +188,7 @@ O jogo tem Linux como plataforma oficial, funciona nativamente no macOS e roda n
   \item Compilador C++20: \textbf{GCC 11+} ou \textbf{Clang 14+};
   \item \code{make};
   \item biblioteca \textbf{ncurses} (versão \textit{wide} \code{ncursesw} no Linux, para acentos e caracteres UTF-8);
-  \item terminal com pelo menos \textbf{80$\times$24} caracteres e codificação \textbf{UTF-8}.
+  \item terminal com pelo menos \textbf{80$\times$24} caracteres, de preferência em \textbf{UTF-8} e com \textbf{256 cores} (Seção~\ref{sec:terminal}).
 \end{itemize}
 
 \begin{destaque}
@@ -299,9 +299,21 @@ O executável aceita duas opções, definidas em \code{src/main.cpp}, função \
 
 \section{Requisitos do terminal}\label{sec:terminal}
 
-O jogo desenha em uma área centralizada de \textbf{80 colunas por 24 linhas} (\code{src/tela.cpp}). Se a janela for menor, aparece a mensagem ``Aumente o terminal para pelo menos 80x24.''.
+O tamanho mínimo é \textbf{80 colunas por 24 linhas}. Se a janela for menor, aparece a mensagem ``Aumente o terminal para pelo menos 80x24.''. O leiaute se ajusta ao tamanho da janela (\code{layout()} em \code{src/tela.cpp}):
 
-O terminal também precisa estar em \textbf{UTF-8} (\code{std::setlocale(LC_ALL, "")} em \code{Tela::Tela()}), para exibir acentos, setas ($\leftarrow$), bordas das caixas e os marcadores $\blacksquare$ e $\square$ da faixa de semáforos.
+\begin{itemize}
+  \item \textbf{de 80$\times$24 até 119$\times$35:} versão compacta, centralizada;
+  \item \textbf{a partir de 120$\times$36:} versão ampla, com desenhos em escala dobrada, mais saídas na porta e mais respiro entre os painéis (a área cresce até 160$\times$45 e fica centralizada em janelas maiores).
+\end{itemize}
+
+A tela acompanha o redimensionamento da janela também no meio do dia.
+
+Os desenhos em \textit{pixel art} usam a paleta de \textbf{256 cores} e os glifos de meio bloco (U+2580 e U+2584), que desenham dois pixels por caractere. O terminal deve estar em \textbf{UTF-8} (\code{std::setlocale(LC_ALL, "")} em \code{Tela::Tela()}). Se faltar alguma dessas condições, o jogo continua funcionando (\code{iniciarCores()} em \code{src/sprites.cpp}):
+
+\begin{itemize}
+  \item \textbf{sem 256 cores} (por exemplo, \code{TERM=xterm} ou \code{vt100}): os desenhos viram figuras simples em texto e as barras usam \code{=} e \code{-};
+  \item \textbf{sem UTF-8} (por exemplo, \code{LC_ALL=C}): acentos e símbolos são trocados por ASCII ($\cdot$ vira \code{-}, $\blacksquare$ vira \texttt{\#}, $\square$ vira \code{.} e $\downarrow$ vira \code{v}).
+\end{itemize}
 
 \needspace{8\baselineskip}
 \section{Verificação de corridas de memória (opcional)}\label{sec:tsan}
@@ -391,25 +403,26 @@ Todos os parâmetros ficam centralizados em \code{src/config.hpp}, e o estado in
 
 \section{Leitura da tela}
 
-A Figura~\ref{fig:tela} mostra a disposição dos elementos durante um dia em andamento. Ela é um esquema do leiaute base; as barras de paciência e o painel da tecla \code{Tab} aparecem nas Figuras~\ref{fig:paciencia} e~\ref{fig:painel}.
+A Figura~\ref{fig:tela} mostra um dia em andamento na versão compacta (80$\times$24), com um barbeiro contratado. As barras de paciência na versão ampla (120$\times$36) e o painel da tecla \code{Tab} aparecem nas Figuras~\ref{fig:paciencia} e~\ref{fig:painel}.
 
 \begin{figure}[htbp]
   \centering
   \caption{Tela do jogo em andamento}\label{fig:tela}
-  \includegraphics[width=0.92\textwidth]{fig/tela-jogo}
-  \fonte{elaborada pelos autores.}
+  \includegraphics[width=0.92\textwidth]{tela-jogo}
+  \fonte{captura de tela do jogo (80$\times$24), elaborada pelos autores.}
 \end{figure}
 
 Cada região da tela tem um papel claro:
 
 \begin{enumerate}
-  \item \textbf{Cabeçalho (topo):} exibe o nome do jogo, o caixa, o dia atual e a reputação. Na segunda linha aparece o tempo restante para a porta fechar (ou ``porta fechada: atendendo quem ficou'', em vermelho) e, à esquerda, o aviso vermelho se o modo demonstração estiver ligado.
-  \item \textbf{Porta e saídas (esquerda superior):} mostra a porta (cinza aberta, vermelha fechada). Ao lado aparecem, por 2,5~s, os clientes que acabaram de sair: ``$\leftarrow$~XX corte novo'' em verde, ``$\leftarrow$~XX desistiu'' em amarelo (cansou de esperar) ou ``$\leftarrow$~XX sem cadeira'' em vermelho.
-  \item \textbf{Cadeiras de barbeiro (direita superior):} mostra \texttt{VOCÊ} (em amarelo) e os contratados (\code{BARBEIRO 2} a \code{BARBEIRO 4}, em roxo). Cada cadeira exibe \code{zZz} quando o barbeiro dorme ou \code{(XX)} com o número do cliente em atendimento, o estado (\code{dormindo}, \code{chamando}, \code{cortando}) e o progresso (sequência \code{A}/\code{S}/\code{D} para você; barra $\blacksquare\square$ para contratados).
-  \item \textbf{Cadeiras de espera (esquerda inferior):} cada quadrado representa uma cadeira. Vazio indica livre; número verde indica cliente esperando; borda vermelha com ``2 !!'' (ou mais) indica sobreposição no modo demonstração.
-  \item \textbf{Números do dia (direita inferior):} traz \code{atendidos}, \code{foram embora} (sem cadeira), \code{desistiram} (cansaram de esperar), \code{tempo dormindo} (seu tempo esperando em \code{clientes_.down()}), \code{threads vivas} (4 fixas + barbeiros + clientes ativos) e \texttt{sobreposições} (no modo demonstração).
-  \item \textbf{O que as \textit{threads} estão fazendo (log):} exibe as 4 mensagens mais recentes registradas pelas \textit{threads} (chegadas, \code{up}, \code{down}, cortes e saídas), com a mais nova destacada em negrito.
-  \item \textbf{Faixa de semáforos (última linha):} mostra \code{clientes}, \code{barbeiros} e \code{mutex}. Cada item exibe o nome, quadradinhos $\blacksquare$ (valor atual) e $\square$ (capacidade de exibição), o valor numérico e, quando há \textit{threads} bloqueadas esperando aquele semáforo, a contagem azul ``(N no down)''. Se o valor for 0 e houver alguém no \code{down}, o nome do semáforo fica vermelho.
+  \item \textbf{Cabeçalho (faixa verde no topo):} um poste de barbearia animado, o nome do jogo, o caixa, o dia atual e a reputação. Na segunda linha aparece ``porta fecha em M:SS'', em verde, ou ``porta fechada $\cdot$ atendendo quem ficou'', em vermelho. No modo demonstração, essa linha fica vinho e mostra ``MODO DEMONSTRAÇÃO $\cdot$ mutex dividido''.
+  \item \textbf{Porta / saídas (esquerda superior):} o desenho da porta, aberta ou fechada com um X vermelho. Embaixo dela aparecem, por 2,5~s, os clientes que acabaram de sair: ``\guilsinglleft XX corte novo'' em verde, ``\guilsinglleft XX desistiu'' em amarelo (cansou de esperar) ou ``\guilsinglleft XX sem cadeira'' em vermelho. Cabem até 3 saídas na versão compacta e até 6 na ampla.
+  \item \textbf{Cadeiras de barbeiro (direita superior):} uma cena para cada barbeiro, com a placa \texttt{VOCÊ} (amarela) ou \texttt{BARBEIRO 2} a \texttt{BARBEIRO 4} (roxas), e um espelho, um balcão ou uma planta quando sobra espaço. O desenho muda com o estado: \textbf{dormindo} (recostado na cadeira, com ``zZ'' azul), \textbf{chamando} (com um ``!'' amarelo ao lado) e \textbf{cortando} (com o cliente na cadeira). Embaixo aparece o estado em cor (azul, amarelo ou verde, com o número do cliente: ``cortando \texttt{\#}NN''). No seu barbeiro aparece a sequência de teclas: as já acertadas em verde, a próxima sublinhada em amarelo e as restantes em cinza; uma tecla errada mostra ``errou!''. Nos contratados aparece uma barra roxa com o progresso do corte.
+  \item \textbf{Cadeiras de espera (esquerda inferior):} cada cadeira é um desenho, vazia (``livre'') ou com o cliente sentado. Sob cada cliente aparecem o número (\texttt{\#}NN) e a barra de paciência: verde com mais da metade do prazo, amarela até um quarto e vermelha no fim. No canto da faixa, ``N na fila'' mostra o contador \code{esperando}. No modo demonstração, uma sobreposição pinta a cadeira de vinho, desenha os dois rostos e troca o rótulo por ``\texttt{\#}AA+\texttt{\#}BB !!'' (ou ``N juntos !!'').
+  \item \textbf{Balanço (direita inferior):} \code{atendidos}, \code{foram embora} (sem cadeira), \code{desistiram} (cansaram de esperar), \code{tempo dormindo} (seu tempo esperando em \code{clientes_.down()}), \code{threads vivas} (4 fixas + barbeiros + clientes ativos) e, no modo demonstração, \texttt{sobreposições}. Na versão compacta, ``embora / desist.'' divide uma linha só, e na demonstração as sobreposições ocupam o lugar do tempo dormindo.
+  \item \textbf{O que as \textit{threads} estão fazendo (log):} as 4 mensagens mais recentes registradas pelas \textit{threads} (chegadas, \code{up}, \code{down}, cortes e saídas). A mais nova vem marcada com \guilsinglright{} amarelo e em negrito.
+  \item \textbf{Teclas (penúltima linha):} lembra os controles do dia. ``[C] contratar R\$ 150'' fica verde quando a contratação é possível (caixa suficiente, porta aberta e menos de 3 contratados).
+  \item \textbf{Faixa de semáforos (última linha):} mostra \code{clientes}, \code{barbeiros} e \code{mutex}. Cada item exibe o nome, as fichas $\blacksquare$ (valor atual) e $\square$ (capacidade de exibição), o valor numérico e, quando há \textit{threads} bloqueadas naquele semáforo, a contagem azul ``N$\downarrow$''. Se o valor for 0 e houver alguém no \code{down}, o nome do semáforo fica vermelho.
 \end{enumerate}
 
 \section{Controles}
@@ -451,7 +464,7 @@ A Tabela~\ref{tab:controles} lista as teclas de cada tela.
 
 \section{Modo demonstração (para quem joga)}
 
-Ligando o modo demonstração (\code{./barbearia --demo}, \code{make demo} ou tecla \code{D} no menu), o jogo divide em duas partes a proteção usada ao procurar e ocupar uma cadeira de espera. Quando dois clientes chegam juntos enquanto você está ocupado, eles escolhem a mesma cadeira: ela fica vermelha com ``2 !!'' e o contador \texttt{sobreposições} aumenta. Os detalhes técnicos estão no Capítulo~\ref{cap:demo}.
+Ligando o modo demonstração (\code{./barbearia --demo}, \code{make demo} ou tecla \code{D} no menu), o jogo divide em duas partes a proteção usada ao procurar e ocupar uma cadeira de espera. Quando dois clientes chegam juntos enquanto você está ocupado, eles escolhem a mesma cadeira: ela fica vinho, com os dois rostos e o rótulo ``\texttt{\#}AA+\texttt{\#}BB !!'', e o contador \texttt{sobreposições} aumenta. O placar do fim do dia mostra a linha \texttt{Sobreposições}. Os detalhes técnicos estão no Capítulo~\ref{cap:demo}.
 
 % ================================================================= 4
 \chapter{\textit{Threads} do jogo}
@@ -749,7 +762,7 @@ if (cadeira >= 0) {
 \end{lstlisting}
 \fontecodigo{trecho de \code{Dia::cliente()} em \code{src/dia.cpp}.}
 
-Quando dois clientes chegam juntos (35\% das chegadas) e os barbeiros estão ocupados, os dois podem ler o mesmo índice de cadeira livre, dormir 300~ms e sentar um em cima do outro. Na tela, a cadeira fica vermelha com ``2 !!'', o log registra ``sentou em cima de outro cliente!'', o contador \texttt{sobreposições} sobe e o semáforo \code{clientes} pode até passar do número de cadeiras existentes.
+Quando dois clientes chegam juntos (35\% das chegadas) e os barbeiros estão ocupados, os dois podem ler o mesmo índice de cadeira livre, dormir 300~ms e sentar um em cima do outro. Na tela, a cadeira fica vinho com os dois rostos e o rótulo ``\texttt{\#}AA+\texttt{\#}BB !!'', o log registra ``sentou em cima de outro cliente!'', o contador \texttt{sobreposições} sobe e o semáforo \code{clientes} pode até passar do número de cadeiras existentes.
 
 \section{Erro de lógica, não de memória}
 
@@ -781,8 +794,8 @@ Cada cadeira de espera ganha uma barra de paciência (verde, amarela e vermelha;
 \begin{figure}[htbp]
   \centering
   \caption{Barras de paciência sob as cadeiras de espera}\label{fig:paciencia}
-  \includegraphics[width=0.85\textwidth]{paciencia}
-  \fonte{captura de tela do jogo, elaborada pelos autores.}
+  \includegraphics[width=0.92\textwidth]{paciencia}
+  \fonte{captura de tela do jogo na versão ampla (120$\times$36), elaborada pelos autores.}
 \end{figure}
 
 \section{\texorpdfstring{Aperto de mão completo com o sétimo semáforo \NoCaseChange{\texttt{saiu[i]}}}{Aperto de mão completo com o sétimo semáforo saiu[i]}}
@@ -812,12 +825,12 @@ Arquivos: \code{src/dia.cpp} e \code{src/tela.cpp}.
 
 Alterna a tela do jogo para um painel com todos os semáforos (valor e \textit{threads} no \code{down}), o contador \code{esperando} e o estado das \textit{threads} vivas, tornando visíveis ao vivo \code{sentou[i]}, \code{corte_feito[i]}, \code{saiu[i]} e \code{teclas}. A \textit{thread} de desenho continua sendo a única que chama o ncurses: \code{Dia::capturar()} copia o estado do jogo sob o \code{mutex_} e lê os contadores dos semáforos logo em seguida, então o painel é uma leitura ao vivo, não um retrato atômico. A Figura~\ref{fig:painel} mostra o painel com dois barbeiros.
 
-No painel, azul indica \textit{threads} bloqueadas no \code{down} e vermelho indica semáforo em 0 com fila. O placar do fim do dia também mostra a linha \code{Desistiram}.
+O painel tem quatro blocos: \texttt{SEMÁFOROS} (\code{clientes}, \code{barbeiros}, \code{mutex} e \code{teclas}, com ``N no down'' e uma descrição de cada um), \texttt{SINAIS POR BARBEIRO} (uma linha \code{b1}, \code{b2}\ldots{} com \code{sentou}, \code{corte_feito} e \code{saiu}), \texttt{THREADS $\cdot$ BARBEIROS E FIXAS} e \texttt{CLIENTES}, com a cadeira e a paciência restante de quem espera e o total de \textit{threads} vivas no canto. Embaixo, ``SEU CORTE'' repete a sequência de teclas, para dar para cortar com o painel aberto. Azul indica \textit{threads} bloqueadas no \code{down} (``N no down'' ou ``N$\downarrow$'') e vermelho indica semáforo em 0 com fila. O placar do fim do dia também mostra a linha \code{Desistiram}.
 
 \begin{figure}[htbp]
   \centering
   \caption{Painel ``POR DENTRO'' aberto com \texttt{Tab}, com dois barbeiros}\label{fig:painel}
-  \includegraphics[width=0.85\textwidth]{painel-tab}
+  \includegraphics[width=0.92\textwidth]{painel-tab}
   \fonte{captura de tela do jogo, elaborada pelos autores.}
 \end{figure}
 

@@ -45,7 +45,7 @@ O jogo tem Linux como plataforma oficial, funciona nativamente no macOS e roda n
 - Compilador C++20: **GCC 11+** ou **Clang 14+**
 - `make`
 - Biblioteca **ncurses** (versão wide `ncursesw` no Linux, para acentos e caracteres UTF-8)
-- Terminal com pelo menos **80x24** caracteres e codificação **UTF-8**
+- Terminal com pelo menos **80x24** caracteres, de preferência em **UTF-8** e com **256 cores** (seção 2.7)
 
 > **Nota sobre bibliotecas:** o enunciado pede que todas as bibliotecas necessárias sejam fornecidas com o trabalho. Além da biblioteca padrão do C++20, o jogo depende só da **ncurses**, que é uma biblioteca do sistema operacional e não vai junto no pacote. No macOS ela já vem instalada; no Linux e no WSL ela é instalada pelo gerenciador de pacotes com os comandos da seção 2.2. O `Makefile` liga com `-lncurses` no macOS e com `-lncursesw` no Linux.
 
@@ -157,9 +157,17 @@ O executável aceita duas opções (definidas em `src/main.cpp`, função `lerOp
 
 ### 2.7. Requisitos do terminal
 
-O jogo desenha em uma área centralizada de **80 colunas por 24 linhas** (`src/tela.cpp`). Se a janela for menor, aparece a mensagem `"Aumente o terminal para pelo menos 80x24."`.
+O tamanho mínimo é **80 colunas por 24 linhas**. Se a janela for menor, aparece a mensagem `"Aumente o terminal para pelo menos 80x24."`. O leiaute se ajusta ao tamanho da janela (`layout()` em `src/tela.cpp`):
 
-O terminal também precisa estar em **UTF-8** (`std::setlocale(LC_ALL, "")` em `Tela::Tela()`), para exibir acentos, setas (`←`), bordas das caixas e os marcadores `■` e `□` da faixa de semáforos.
+- **de 80x24 até 119x35:** versão compacta, centralizada;
+- **a partir de 120x36:** versão ampla, com desenhos em escala dobrada, mais saídas na porta e mais respiro entre os painéis (a área cresce até 160x45 e fica centralizada em janelas maiores).
+
+A tela acompanha o redimensionamento da janela também no meio do dia.
+
+Os desenhos em pixel art usam a paleta de **256 cores** e os glifos de meio bloco (`▀` e `▄`), que desenham dois pixels por caractere. O terminal deve estar em **UTF-8** (`std::setlocale(LC_ALL, "")` em `Tela::Tela()`). Se faltar alguma dessas condições, o jogo continua funcionando (`iniciarCores()` em `src/sprites.cpp`):
+
+- **sem 256 cores** (por exemplo, `TERM=xterm` ou `vt100`): os desenhos viram figuras simples em texto e as barras usam `=` e `-`;
+- **sem UTF-8** (por exemplo, `LC_ALL=C`): acentos e símbolos são trocados por ASCII (`·` vira `-`, `■` vira `#`, `□` vira `.` e `↓` vira `v`).
 
 ### 2.8. Verificação de corridas de memória (opcional)
 
@@ -225,19 +233,20 @@ Todos os parâmetros ficam centralizados em `src/config.hpp` (e o estado inicial
 
 ### 3.3. Leitura da tela
 
-A figura abaixo mostra a disposição dos elementos durante um dia em andamento:
+A figura abaixo mostra um dia em andamento na versão compacta (80x24), com um barbeiro contratado. As barras de paciência na versão ampla (120x36) e o painel da tecla `Tab` aparecem na [Seção 7](#7-melhorias).
 
-![Tela do jogo em andamento](docs/tela-jogo.svg)
+![Tela do jogo em andamento (80x24)](docs/tela-jogo.png)
 
 Cada região da tela tem um papel claro:
 
-1. **Cabeçalho (topo):** exibe o nome do jogo, o caixa, o dia atual e a reputação. Na segunda linha aparece o tempo restante para a porta fechar (ou `"porta fechada: atendendo quem ficou"` em vermelho) e, à esquerda, o aviso vermelho se o modo demonstração estiver ligado.
-2. **Porta e saídas (esquerda superior):** mostra a porta (cinza aberta, vermelha fechada). Ao lado aparecem, por 2,5 s, os clientes que acabaram de sair: `← XX corte novo` em verde, `← XX desistiu` em amarelo (cansou de esperar) ou `← XX sem cadeira` em vermelho.
-3. **Cadeiras de barbeiro (direita superior):** mostra `VOCÊ` (em amarelo) e os contratados (`BARBEIRO 2` a `BARBEIRO 4`, em roxo). Cada cadeira exibe `zZz` quando o barbeiro dorme ou `(XX)` com o número do cliente em atendimento, o estado (`dormindo`, `chamando`, `cortando`) e o progresso (sequência `A/S/D` para você; barra `■□` para contratados).
-4. **Cadeiras de espera (esquerda inferior):** cada quadrado representa uma cadeira. Vazio indica livre; número verde indica cliente esperando; borda vermelha com `2 !!` (ou mais) indica sobreposição no modo demonstração.
-5. **Números do dia (direita inferior):** traz `atendidos`, `foram embora` (sem cadeira), `desistiram` (cansaram de esperar), `tempo dormindo` (seu tempo esperando em `clientes_.down()`), `threads vivas` (4 fixas + barbeiros + clientes ativos) e `sobreposições` (no modo demonstração).
-6. **O que as threads estão fazendo (log):** exibe as 4 mensagens mais recentes registradas pelas threads (chegadas, `up`, `down`, cortes e saídas), com a mais nova destacada em negrito.
-7. **Faixa de semáforos (última linha):** mostra `clientes`, `barbeiros` e `mutex`. Cada item exibe o nome, quadradinhos `■` (valor atual) e `□` (capacidade de exibição), o valor numérico e, quando há threads bloqueadas esperando aquele semáforo, a contagem azul `(N no down)`. Se o valor for `0` e houver alguém no `down`, o nome do semáforo fica vermelho.
+1. **Cabeçalho (faixa verde no topo):** um poste de barbearia animado, o nome do jogo, o caixa, o dia atual e a reputação. Na segunda linha aparece `porta fecha em M:SS`, em verde, ou `porta fechada · atendendo quem ficou`, em vermelho. No modo demonstração, essa linha fica vinho e mostra `MODO DEMONSTRAÇÃO · mutex dividido`.
+2. **Porta / saídas (esquerda superior):** o desenho da porta, aberta ou fechada com um X vermelho. Embaixo dela aparecem, por 2,5 s, os clientes que acabaram de sair: `‹XX corte novo` em verde, `‹XX desistiu` em amarelo (cansou de esperar) ou `‹XX sem cadeira` em vermelho. Cabem até 3 saídas na versão compacta e até 6 na ampla.
+3. **Cadeiras de barbeiro (direita superior):** uma cena para cada barbeiro, com a placa `VOCÊ` (amarela) ou `BARBEIRO 2` a `BARBEIRO 4` (roxas), e um espelho, um balcão ou uma planta quando sobra espaço. O desenho muda com o estado: **dormindo** (recostado na cadeira, com `zZ` azul), **chamando** (com um `!` amarelo ao lado) e **cortando** (com o cliente na cadeira). Embaixo aparece o estado em cor (azul, amarelo ou verde, com o número do cliente: `cortando #NN`). No seu barbeiro aparece a sequência de teclas: as já acertadas em verde, a próxima sublinhada em amarelo e as restantes em cinza; uma tecla errada mostra `errou!`. Nos contratados aparece uma barra roxa com o progresso do corte.
+4. **Cadeiras de espera (esquerda inferior):** cada cadeira é um desenho, vazia (`livre`) ou com o cliente sentado. Sob cada cliente aparecem o número (`#NN`) e a barra de paciência: verde com mais da metade do prazo, amarela até um quarto e vermelha no fim. No canto da faixa, `N na fila` mostra o contador `esperando`. No modo demonstração, uma sobreposição pinta a cadeira de vinho, desenha os dois rostos e troca o rótulo por `#AA+#BB !!` (ou `N juntos !!`).
+5. **Balanço (direita inferior):** `atendidos`, `foram embora` (sem cadeira), `desistiram` (cansaram de esperar), `tempo dormindo` (seu tempo esperando em `clientes_.down()`), `threads vivas` (4 fixas + barbeiros + clientes ativos) e, no modo demonstração, `sobreposições`. Na versão compacta, `embora / desist.` divide uma linha só, e na demonstração as sobreposições ocupam o lugar do tempo dormindo.
+6. **O que as threads estão fazendo (log):** as 4 mensagens mais recentes registradas pelas threads (chegadas, `up`, `down`, cortes e saídas). A mais nova vem marcada com `›` amarelo e em negrito.
+7. **Teclas (penúltima linha):** lembra os controles do dia. `[C] contratar R$ 150` fica verde quando a contratação é possível (caixa suficiente, porta aberta e menos de 3 contratados).
+8. **Faixa de semáforos (última linha):** mostra `clientes`, `barbeiros` e `mutex`. Cada item exibe o nome, as fichas `■` (valor atual) e `□` (capacidade de exibição), o valor numérico e, quando há threads bloqueadas naquele semáforo, a contagem azul `N↓`. Se o valor for `0` e houver alguém no `down`, o nome do semáforo fica vermelho.
 
 ### 3.4. Controles
 
@@ -258,7 +267,7 @@ Cada região da tela tem um papel claro:
 
 ### 3.5. Modo demonstração (para quem joga)
 
-Ligando o modo demonstração (`./barbearia --demo`, `make demo` ou tecla `D` no menu), o jogo divide em duas partes a proteção usada ao procurar e ocupar uma cadeira de espera. Quando dois clientes chegam juntos enquanto você está ocupado, eles escolhem a mesma cadeira: ela fica vermelha com `2 !!` e o contador `sobreposições` aumenta. Os detalhes técnicos estão na [Seção 6](#6-modo-demonstração).
+Ligando o modo demonstração (`./barbearia --demo`, `make demo` ou tecla `D` no menu), o jogo divide em duas partes a proteção usada ao procurar e ocupar uma cadeira de espera. Quando dois clientes chegam juntos enquanto você está ocupado, eles escolhem a mesma cadeira: ela fica vinho, com os dois rostos e o rótulo `#AA+#BB !!`, e o contador `sobreposições` aumenta. O placar do fim do dia mostra a linha `Sobreposições`. Os detalhes técnicos estão na [Seção 6](#6-modo-demonstração).
 
 ---
 
@@ -474,7 +483,7 @@ if (cadeira >= 0) {
 }
 ```
 
-Quando dois clientes chegam juntos (35% das chegadas) e os barbeiros estão ocupados, os dois podem ler o mesmo índice de cadeira livre, dormir 300 ms e sentar um em cima do outro. Na tela, a cadeira fica vermelha com `2 !!`, o log registra `"sentou em cima de outro cliente!"`, o contador `sobreposições` sobe e o semáforo `clientes` pode até passar do número de cadeiras existentes.
+Quando dois clientes chegam juntos (35% das chegadas) e os barbeiros estão ocupados, os dois podem ler o mesmo índice de cadeira livre, dormir 300 ms e sentar um em cima do outro. Na tela, a cadeira fica vinho com os dois rostos e o rótulo `#AA+#BB !!`, o log registra `"sentou em cima de outro cliente!"`, o contador `sobreposições` sobe e o semáforo `clientes` pode até passar do número de cadeiras existentes.
 
 ### 6.2. Erro de lógica, não de memória
 
@@ -512,8 +521,8 @@ Reduz o intervalo inicial de 4,5 s para 2,5 s para que a fila e os bloqueios em 
 #### 4. Painel ao vivo na tecla `Tab` (`src/dia.cpp`, `src/tela.cpp`)
 Alterna a tela do jogo para um painel com todos os semáforos (valor e threads no `down`), o contador `esperando` e o estado das threads vivas, tornando visíveis ao vivo `sentou[i]`, `corte_feito[i]`, `saiu[i]` e `teclas`. A thread de desenho continua sendo a única que chama o ncurses: `Dia::capturar()` copia o estado do jogo sob o `mutex_` e lê os contadores dos semáforos logo em seguida, então o painel é uma leitura ao vivo, não um retrato atômico.
 
-![Barras de paciência sob as cadeiras de espera](docs/paciencia.png)
+![Barras de paciência sob as cadeiras de espera, na versão ampla (120x36)](docs/paciencia.png)
 
 ![Painel POR DENTRO aberto com Tab, com dois barbeiros](docs/painel-tab.png)
 
-No painel, azul indica threads bloqueadas no `down` e vermelho indica semáforo em 0 com fila. O placar do fim do dia também mostra a linha `Desistiram`.
+O painel tem quatro blocos: `SEMÁFOROS` (`clientes`, `barbeiros`, `mutex` e `teclas`, com `N no down` e uma descrição de cada um), `SINAIS POR BARBEIRO` (uma linha `b1`, `b2`... com `sentou`, `corte_feito` e `saiu`), `THREADS · BARBEIROS E FIXAS` e `CLIENTES`, com a cadeira e a paciência restante de quem espera e o total de threads vivas no canto. Embaixo, `SEU CORTE` repete a sequência de teclas, para dar para cortar com o painel aberto. Azul indica threads bloqueadas no `down` (`N no down` ou `N↓`) e vermelho indica semáforo em 0 com fila. O placar do fim do dia também mostra a linha `Desistiram`.
