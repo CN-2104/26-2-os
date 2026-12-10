@@ -237,9 +237,9 @@ sudo apt install build-essential libncurses-dev pkg-config git
 git clone https://github.com/arthursantana-dev/26-2-os.git
 cd 26-2-os
 \end{lstlisting}
-    \item ou usar uma pasta que já está no Windows. O disco \code{C:} aparece no Ubuntu como \code{/mnt/c}; use aspas se o caminho tiver espaços:
+    \item ou usar a pasta do zip da entrega (\code{barbearia-do-sono}), descompactada no Windows. O disco \code{C:} aparece no Ubuntu como \code{/mnt/c}; use aspas se o caminho tiver espaços:
 \begin{lstlisting}[style=terminal]
-cd "/mnt/c/Users/SEU_USUARIO/Downloads/26-2-os"
+cd "/mnt/c/Users/SEU_USUARIO/Downloads/barbearia-do-sono"
 \end{lstlisting}
   \end{itemize}
   \item \textbf{Compilar e jogar:}
@@ -266,7 +266,7 @@ A saída esperada inclui \code{-lncursesw}. Se \code{pkg-config} não estiver in
 
 \section{Compilar e rodar}
 
-Na raiz do repositório:
+Na pasta do projeto (a pasta \code{barbearia-do-sono} do zip ou o clone do repositório):
 \begin{lstlisting}[style=terminal]
 make          # compila e gera o executável ./barbearia
 ./barbearia   # inicia o jogo
@@ -724,12 +724,12 @@ Cada argumento abaixo pode ser conferido em \code{src/dia.cpp}.
 \begin{itemize}
   \item \textbf{Nenhuma \textit{thread} bloqueia segurando o \code{mutex_}.} Das operações de semáforo, dentro de uma \code{SecaoCritica} só aparecem \code{up()} e \code{try_down()}, que nunca bloqueiam. Todo \code{down} que pode esperar (\code{clientes}, \code{barbeiros}, \code{sentou[i]}, \code{corte_feito[i]}, \code{saiu[i]} e \code{teclas}) fica fora da região crítica. Assim, nenhuma espera circular passa pelo \code{mutex_}, e o único aninhamento de travas (\code{threadsMtx_} antes de \code{mutex_}, em \code{Dia::contratar()}) segue sempre a mesma ordem. Não há \textit{deadlock}.
   \item \textbf{Nenhum aviso se perde.} O semáforo guarda o \code{up} como uma ficha. Se um cliente faz \code{up(clientes)} quando nenhum barbeiro está dormindo, a ficha fica no contador e o próximo barbeiro que fizer \code{down(clientes)} passa direto.
-  \item \textbf{As contas de \code{esperando} fecham.} Fora do \code{mutex_}, \code{esperando} é igual às fichas em \code{clientes} mais os barbeiros que já passaram do \code{down(clientes)} e ainda não entraram no \code{mutex_}. O cliente que senta soma 1 nos dois lados, o barbeiro que entra no \code{mutex_} desconta 1, e o cliente que desiste desconta 1 de \code{esperando} e recolhe a sua ficha com \code{try_down(clientes)}; se um barbeiro já a pegou, sobra exatamente um barbeiro a mais, que encontra \code{esperando == 0} e volta a dormir. Por isso um barbeiro nunca faz \code{up(barbeiros)} sem haver um cliente esperando.
+  \item \textbf{As contas de \code{esperando} fecham.} Fora do \code{mutex_}, \code{esperando} nunca passa das fichas em \code{clientes} mais os barbeiros que já passaram do \code{down(clientes)} e ainda não entraram no \code{mutex_}. O cliente que senta soma 1 nos dois lados, o barbeiro que entra no \code{mutex_} desconta 1, e o cliente que desiste desconta 1 de \code{esperando} e recolhe a sua ficha com \code{try_down(clientes)}; se um barbeiro já a pegou, sobra exatamente um barbeiro a mais, que encontra \code{esperando == 0} e volta a dormir. Por isso um barbeiro nunca faz \code{up(barbeiros)} sem haver um cliente esperando.
   \item \textbf{Cada cliente encontra exatamente um barbeiro.} O barbeiro passa para \code{Chamando} e faz \code{up(barbeiros)} na mesma região crítica. O cliente, já com a ficha de \code{barbeiros}, escolhe dentro do \code{mutex_} um barbeiro em \code{Chamando} ainda sem cliente e grava o seu \code{id} nele. O número de barbeiros nesse estado é igual às fichas em \code{barbeiros} mais os clientes que já pegaram uma ficha e ainda não escolheram; então a busca nunca falha e dois clientes nunca escolhem o mesmo barbeiro. Daí em diante o par usa só os semáforos daquele barbeiro.
   \item \textbf{Todo \code{join} termina.} Toda espera entre \textit{threads} usa \code{down(cancelar)} ou \code{down} com prazo e confere \code{cancelar_} a cada 50~ms. A única espera sem prazo é a do \code{mutex_}, que só fica travado em trechos curtos e sem bloqueio (primeiro item).
 \end{itemize}
 
-\noindent\textbf{Como verificamos.} Além do raciocínio acima, o jogo foi testado com o ThreadSanitizer (\code{make tsan}, Seção~\ref{sec:tsan}) e com os cinco cenários automáticos de \code{tools/cenarios.sh} (dia normal cortando, menu e manual, modo demonstração, \code{Q} no meio do dia e porta fechada sem ninguém cortar). Os cenários rodam o binário com ThreadSanitizer num terminal virtual e falham se houver relatório de corrida ou se o jogo não fechar em até 3~s no fim do roteiro (o que pegaria um \code{join} travado). Eles rodam no GitHub Actions a cada \textit{push} e passam sem nenhum relatório.
+\noindent\textbf{Como verificamos.} Além do raciocínio acima, o jogo foi testado com o ThreadSanitizer (\code{make tsan}, Seção~\ref{sec:tsan}) e com os cinco cenários automáticos de \code{tools/cenarios.sh} (dia normal cortando, menu e manual, modo demonstração, \code{Q} no meio do dia e porta fechada sem ninguém cortar). Os cenários rodam o binário com ThreadSanitizer num terminal virtual e falham se houver relatório de corrida ou se o jogo não fechar em até 3~s no fim do roteiro (o que pegaria um \code{join} travado). No repositório do grupo, eles também rodam no GitHub Actions a cada \textit{push}, e passam sem nenhum relatório.
 
 % ================================================================= 6
 \chapter{Modo demonstração}\label{cap:demo}

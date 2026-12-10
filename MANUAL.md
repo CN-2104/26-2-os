@@ -99,10 +99,10 @@ O jogo usa chamadas POSIX (`poll()` e `read()` no terminal) e a ncurses, que nã
      cd 26-2-os
      ```
 
-   - ou usar uma pasta que já está no Windows. O disco `C:` aparece no Ubuntu como `/mnt/c`; use aspas se o caminho tiver espaços:
+   - ou usar a pasta do zip da entrega (`barbearia-do-sono`), descompactada no Windows. O disco `C:` aparece no Ubuntu como `/mnt/c`; use aspas se o caminho tiver espaços:
 
      ```sh
-     cd "/mnt/c/Users/SEU_USUARIO/Downloads/26-2-os"
+     cd "/mnt/c/Users/SEU_USUARIO/Downloads/barbearia-do-sono"
      ```
 
 5. **Compilar e jogar:**
@@ -131,7 +131,7 @@ A saída esperada inclui `-lncursesw`. Se `pkg-config` não estiver instalado, o
 
 ### 2.5. Compilar e rodar
 
-Na raiz do repositório:
+Na pasta do projeto (a pasta `barbearia-do-sono` do zip ou o clone do repositório):
 
 ```sh
 make          # compila e gera o executável ./barbearia
@@ -448,11 +448,11 @@ Cada argumento abaixo pode ser conferido em `src/dia.cpp`.
 
 - **Nenhuma thread bloqueia segurando o `mutex_`.** Das operações de semáforo, dentro de uma `SecaoCritica` só aparecem `up()` e `try_down()`, que nunca bloqueiam. Todo `down` que pode esperar (`clientes`, `barbeiros`, `sentou[i]`, `corte_feito[i]`, `saiu[i]` e `teclas`) fica fora da região crítica. Assim, nenhuma espera circular passa pelo `mutex_`, e o único aninhamento de travas (`threadsMtx_` antes de `mutex_`, em `Dia::contratar()`) segue sempre a mesma ordem. Não há deadlock.
 - **Nenhum aviso se perde.** O semáforo guarda o `up` como uma ficha. Se um cliente faz `up(clientes)` quando nenhum barbeiro está dormindo, a ficha fica no contador e o próximo barbeiro que fizer `down(clientes)` passa direto.
-- **As contas de `esperando` fecham.** Fora do `mutex_`, `esperando` é igual às fichas em `clientes` mais os barbeiros que já passaram do `down(clientes)` e ainda não entraram no `mutex_`. O cliente que senta soma 1 nos dois lados, o barbeiro que entra no `mutex_` desconta 1, e o cliente que desiste desconta 1 de `esperando` e recolhe a sua ficha com `try_down(clientes)`; se um barbeiro já a pegou, sobra exatamente um barbeiro a mais, que encontra `esperando == 0` e volta a dormir. Por isso um barbeiro nunca faz `up(barbeiros)` sem haver um cliente esperando.
+- **As contas de `esperando` fecham.** Fora do `mutex_`, `esperando` nunca passa das fichas em `clientes` mais os barbeiros que já passaram do `down(clientes)` e ainda não entraram no `mutex_`. O cliente que senta soma 1 nos dois lados, o barbeiro que entra no `mutex_` desconta 1, e o cliente que desiste desconta 1 de `esperando` e recolhe a sua ficha com `try_down(clientes)`; se um barbeiro já a pegou, sobra exatamente um barbeiro a mais, que encontra `esperando == 0` e volta a dormir. Por isso um barbeiro nunca faz `up(barbeiros)` sem haver um cliente esperando.
 - **Cada cliente encontra exatamente um barbeiro.** O barbeiro passa para `Chamando` e faz `up(barbeiros)` na mesma região crítica. O cliente, já com a ficha de `barbeiros`, escolhe dentro do `mutex_` um barbeiro em `Chamando` ainda sem cliente e grava o seu `id` nele. O número de barbeiros nesse estado é igual às fichas em `barbeiros` mais os clientes que já pegaram uma ficha e ainda não escolheram; então a busca nunca falha e dois clientes nunca escolhem o mesmo barbeiro. Daí em diante o par usa só os semáforos daquele barbeiro.
 - **Todo `join` termina.** Toda espera entre threads usa `down(cancelar)` ou `down` com prazo e confere `cancelar_` a cada 50 ms. A única espera sem prazo é a do `mutex_`, que só fica travado em trechos curtos e sem bloqueio (primeiro item).
 
-**Como verificamos.** Além do raciocínio acima, o jogo foi testado com o ThreadSanitizer (`make tsan`, seção 2.8) e com os cinco cenários automáticos de `tools/cenarios.sh` (dia normal cortando, menu e manual, modo demonstração, `Q` no meio do dia e porta fechada sem ninguém cortar). Os cenários rodam o binário com ThreadSanitizer num terminal virtual e falham se houver relatório de corrida ou se o jogo não fechar em até 3 s no fim do roteiro (o que pegaria um `join` travado). Eles rodam no GitHub Actions a cada push e passam sem nenhum relatório.
+**Como verificamos.** Além do raciocínio acima, o jogo foi testado com o ThreadSanitizer (`make tsan`, seção 2.8) e com os cinco cenários automáticos de `tools/cenarios.sh` (dia normal cortando, menu e manual, modo demonstração, `Q` no meio do dia e porta fechada sem ninguém cortar). Os cenários rodam o binário com ThreadSanitizer num terminal virtual e falham se houver relatório de corrida ou se o jogo não fechar em até 3 s no fim do roteiro (o que pegaria um `join` travado). No repositório do grupo, eles também rodam no GitHub Actions a cada push, e passam sem nenhum relatório.
 
 ---
 

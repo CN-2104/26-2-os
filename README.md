@@ -208,5 +208,6 @@ make tsan
 setarch $(uname -m) -R ./barbearia-tsan --dia 20 2> tsan.log
 ```
 
-O `setarch -R` só é necessário em kernels recentes, onde o ThreadSanitizer
-falha com "unexpected memory mapping".
+O `setarch -R` só é necessário em kernels Linux recentes, onde o
+ThreadSanitizer falha com "unexpected memory mapping". No macOS, rode direto
+`./barbearia-tsan --dia 20 2> tsan.log`.

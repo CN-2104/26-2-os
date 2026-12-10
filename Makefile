@@ -42,6 +42,7 @@ demo: $(BIN)
 
 # Versão com ThreadSanitizer, para caçar condição de corrida durante o
 # desenvolvimento: `make tsan && ./barbearia-tsan --dia 20 2> tsan.log`
+# (no Linux, se der "unexpected memory mapping", prefixe com setarch $(uname -m) -R)
 tsan:
 	$(MAKE) BIN=barbearia-tsan BUILD=build-tsan \
 	  CXXFLAGS="-std=c++20 -O1 -g -Wall -Wextra -fsanitize=thread" \
